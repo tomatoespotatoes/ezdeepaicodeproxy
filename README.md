@@ -20,6 +20,10 @@
 
 </div>
 
+<p align="center">
+  <sub>A fork of <a href="https://github.com/wildechoes11-ops/deepai-code-reverse">deepai-code-reverse</a> · README layout forked from <a href="https://github.com/Bonevane/Bridge#readme">Bridge</a></sub>
+</p>
+
 <br>
 
 ## <img src="https://api.iconify.design/lucide/telescope.svg?color=%236AA5FF" width="20" height="20">&nbsp; The Problem
@@ -127,7 +131,7 @@ A Rust gateway with no protocol libraries: both wire formats, the tokenizer, the
 
 ### Run a release
 
-1. Download `DeepAI-Proxy.exe` from [Releases](../../releases) (or take it from the `Release` folder next to this repository).
+1. Download `DeepAI-Proxy.exe` from the Releases page, or take `DeepAI-Proxy-0.1.0-win64.zip` from the root of this repository and unzip it anywhere.
 2. Run it. It is unsigned, so Windows SmartScreen will ask once: **More info → Run anyway**. No installer, no service, no admin rights.
 3. Open **Keys** and add a DeepAI API key. It is checked against the lane before it is stored, so "added" means "accepted".
 4. Point a client at the address shown in the sidebar:
@@ -170,10 +174,10 @@ The gateway-only `deeplane` binary from the root crate takes `--headless` and th
 
 ```cmd
 cd ui
-npm run shot  -- http://127.0.0.1:8788/ out.png 1440 900   :: screenshot, fails on console errors
-node tools/audit.mjs http://127.0.0.1:8788/                :: overlaps, clipping, console errors
-node tools/gaps.mjs  http://127.0.0.1:8788/                :: siblings closer than 6 px
-node tools/perf.mjs  http://127.0.0.1:8788/                :: navigation timing
+npm run shot -- http://127.0.0.1:8788/ overview.png   :: screenshot, fails on console errors
+node tools/audit.mjs http://127.0.0.1:8788/          :: overlaps, clipping, console errors
+node tools/gaps.mjs  http://127.0.0.1:8788/          :: siblings closer than 6 px
+node tools/perf.mjs  http://127.0.0.1:8788/          :: navigation timing
 ```
 
 <br>
@@ -199,6 +203,8 @@ node tools/perf.mjs  http://127.0.0.1:8788/                :: navigation timing
 
 ## <img src="https://api.iconify.design/lucide/heart-handshake.svg?color=%236AA5FF" width="20" height="20">&nbsp; Acknowledgements
 
+- [deepai-code-reverse](https://github.com/wildechoes11-ops/deepai-code-reverse): the project this is forked from
+- [Bridge](https://github.com/Bonevane/Bridge#readme): the README layout this one was forked from
 - [Tauri](https://tauri.app): a window that is a WebView, not a second UI stack
 - [Axum](https://github.com/tokio-rs/axum) and [Tokio](https://tokio.rs): the HTTP surface and its runtime
 - [rusqlite](https://github.com/rusqlite/rusqlite): bundled SQLite, so the exe needs no DLL
