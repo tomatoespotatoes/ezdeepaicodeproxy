@@ -833,7 +833,7 @@ dependencies = [
 
 [[package]]
 name = "deepai-proxy"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "deeplane",
@@ -849,7 +849,7 @@ dependencies = [
 
 [[package]]
 name = "deeplane"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "async-stream",
