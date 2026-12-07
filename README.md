@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-<b>#DeepAI Code Proxy</b>
+<b># DeepAI Code Proxy</b>
 </p>
 <p align="center">
   <b>A local port that speaks both wire formats — and tells you what it did to your prompt</b>
