@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Icon set — 110 items</title>
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        margin: 0; padding: 24px 28px 48px;
+        background: #0b0e14; color: #e8eef7;
+        font: 13px/1.5 "Segoe UI", system-ui, sans-serif;
+      }
+      h1 { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
+      p { color: #93a0b4; margin: 0 0 20px; max-width: 70ch; }
+      code { background: #161d29; padding: 1px 5px; border-radius: 4px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 10px; }
+      .cell {
+        display: grid; gap: 6px; justify-items: center; padding: 10px 6px 8px;
+        border: 1px solid #1c2431; border-radius: 8px; background: #0f131a; cursor: pointer;
+      }
+      .cell:hover { border-color: #5b9dff; }
+      .cell img { width: 48px; height: 48px; image-rendering: pixelated; }
+      .cell span { font: 11px/1 ui-monospace, monospace; color: #93a0b4; }
+      .copied { outline: 2px solid #35c48d; }
+    </style>
+  </head>
+  <body>
+    <h1>Icon set</h1>
+    <p>
+      Click an item to copy its number. Then set it in <code>ui/src/icons.ts</code> under
+      <code>SECTION_ICON</code> (overview, models, keys, traffic, sessions, settings) and rebuild.
+    </p>
+    <div class="grid" id="grid"></div>
+    <script>
+      const grid = document.getElementById("grid");
+      for (let i = 1; i <= 110; i += 1) {
+        const cell = document.createElement("div");
+        cell.className = "cell";
+        const name = String(i).padStart(3, "0");
+        cell.innerHTML = `<img src="/icons/px/item${name}.png" alt="item ${i}" /><span>#${i}</span>`;
+        cell.onclick = () => {
+          navigator.clipboard?.writeText(String(i));
+          cell.classList.add("copied");
+          setTimeout(() => cell.classList.remove("copied"), 400);
+        };
+        grid.appendChild(cell);
+      }
+    </script>
+  </body>
+</html>

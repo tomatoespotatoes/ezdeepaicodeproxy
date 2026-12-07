@@ -1,0 +1,114 @@
+/* Design tokens.
+ *
+ * One fixed appearance: a dark control-room palette and one typeface,
+ * Bricolage Grotesque. There is no theme, accent, wallpaper or font picker;
+ * the product reads the same for everyone.
+ *
+ * Rhythm: 4px base. Body text is 13px on a 1.55 line height; page titles are
+ * bold at 26px; card titles are the same family at normal weight. Controls are
+ * 32px tall and cards pad 20. Nothing may set its own margin — if a gap is
+ * needed it comes from a stack.
+ */
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-weight: 200 800;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url("/fonts/bricolage-grotesque-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-weight: 200 800;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url("/fonts/bricolage-grotesque-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  color-scheme: dark;
+
+  /* ---- space ---- */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s7: 32px;
+  --s8: 48px;
+
+  /* ---- type ---- */
+  --font-ui: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--font-ui);
+  --font-mono: "Cascadia Mono", ui-monospace, "Consolas", monospace;
+  --fs-micro: 11px;
+  --fs-label: 12.5px;
+  --fs-body: 13px;
+  --fs-h2: 16px;
+  --fs-title: 26px;
+  --fs-metric: 28px;
+  --lh-tight: 1.2;
+  --lh-body: 1.55;
+
+  /* ---- shape ---- */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-pill: 999px;
+
+  /* ---- motion ---- */
+  --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --t-fast: 120ms;
+  --t-med: 180ms;
+  --t-slow: 260ms;
+
+  /* ---- frame ---- */
+  --sidebar-w: 256px;
+  --statusbar-h: 34px;
+  --row-pad-y: 12px;
+  --control-h: 32px;
+  --card-pad: 18px;
+
+  /* ---- palette: Midnight ---- */
+  --bg: #0a0d12;
+  --panel: #12161c;
+  --panel-hi: #1a1f27;
+  --panel-2: #0d1116;
+  --text: #e9edf3;
+  --text-dim: #9aa4b2;
+  --text-muted: #8b95a5;
+  --border: color-mix(in oklab, var(--text) 9%, transparent);
+  --border-hi: color-mix(in oklab, var(--text) 17%, transparent);
+  --ok: #4cc38a;
+  --warn: #d9a340;
+  --danger: #e5677a;
+  --btn-bg: #e9edf3;
+  --btn-ink: #0b0e13;
+  --shadow-pop: 0 20px 48px rgb(0 0 0 / 0.55), 0 2px 8px rgb(0 0 0 / 0.4);
+  --chart-grid: color-mix(in oklab, var(--text) 8%, transparent);
+
+  /* ---- accent: blue, fixed ---- */
+  --accent: #6aa5ff;
+  --accent-ink: #08111f;
+  --accent-soft: color-mix(in oklab, var(--accent) 14%, transparent);
+  --accent-line: color-mix(in oklab, var(--accent) 34%, transparent);
+  --accent-text: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-fast: 0ms;
+    --t-med: 0ms;
+    --t-slow: 0ms;
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The window talks to the local gateway over its own origin",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["http://127.0.0.1:*", "http://localhost:*"]
+  },
+  "permissions": [
+    "core:default",
+    "allow-autostart-get",
+    "allow-autostart-set",
+    "allow-open-data-dir",
+    "allow-quit-app"
+  ]
+}

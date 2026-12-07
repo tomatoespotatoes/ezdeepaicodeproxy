@@ -1,0 +1,23 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "DeepAI-Proxy",
+  "version": "0.1.0",
+  "identifier": "org.deepai.proxy",
+  "build": {
+    "frontendDist": "../ui/dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "publisher": "DeepAI",
+    "shortDescription": "Local OpenAI/Anthropic compatible gateway with a native control room",
+    "longDescription": "DeepAI-Proxy serves the OpenAI and Anthropic wire formats from a local port, keeps transcripts, and shows exactly what the context guard did to every prompt."
+  }
+}

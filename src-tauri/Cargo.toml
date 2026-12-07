@@ -1,0 +1,28 @@
+[package]
+name = "deepai-proxy"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "DeepAI-Proxy desktop shell: gateway plus a native window"
+default-run = "deepai-proxy"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# The gateway, without its egui window: this shell is the window.
+deeplane = { path = "..", default-features = false }
+tauri = { version = "2", features = ["tray-icon"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "signal", "macros"] }
+futures = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
