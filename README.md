@@ -131,7 +131,7 @@ A Rust gateway with no protocol libraries: both wire formats, the tokenizer, the
 
 ### Run a release
 
-1. Download `DeepAI-Proxy.exe` from the Releases page, or take `DeepAI-Proxy-0.1.0-win64.zip` from the root of this repository and unzip it anywhere.
+1. Download `DeepAI-Proxy-0.1.0-win64.zip` from the [v0.1.0 release](../../releases/tag/v0.1.0) and unzip it anywhere. The same archive sits at the root of this repository. `SHA256SUMS.txt` inside it holds the checksum of the executable.
 2. Run it. It is unsigned, so Windows SmartScreen will ask once: **More info → Run anyway**. No installer, no service, no admin rights.
 3. Open **Keys** and add a DeepAI API key. It is checked against the lane before it is stored, so "added" means "accepted".
 4. Point a client at the address shown in the sidebar:
