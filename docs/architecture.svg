@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500" role="img" aria-labelledby="title desc">
+  <title id="title">DeepAI-Proxy request path</title>
+  <desc id="desc">Clients call the local gateway, which applies the model gate and the context guard, forwards to the DeepAI Code lane, and stores the transcript and request log while streaming events to the control room.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6aa5ff" />
+    </marker>
+    <marker id="arrowMuted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#54637a" />
+    </marker>
+  </defs>
+
+  <rect width="1200" height="500" fill="#0c1118" />
+
+  <g font-family="Segoe UI, Inter, system-ui, -apple-system, sans-serif">
+    <!-- clients -->
+    <rect x="36" y="96" width="248" height="268" rx="16" fill="#111721" stroke="#232c3a" />
+    <text x="60" y="128" font-size="15" font-weight="600" fill="#e9edf3">Clients</text>
+    <text x="60" y="148" font-size="12" fill="#7d8a9c">nothing else is required</text>
+
+    <rect x="56" y="166" width="208" height="46" rx="10" fill="#151d28" stroke="#26303f" />
+    <text x="72" y="188" font-size="13" fill="#dbe3ee">OpenAI SDK</text>
+    <text x="72" y="204" font-size="11" fill="#7d8a9c">/v1/chat/completions</text>
+
+    <rect x="56" y="220" width="208" height="46" rx="10" fill="#151d28" stroke="#26303f" />
+    <text x="72" y="242" font-size="13" fill="#dbe3ee">Anthropic SDK</text>
+    <text x="72" y="258" font-size="11" fill="#7d8a9c">/v1/messages</text>
+
+    <rect x="56" y="274" width="208" height="46" rx="10" fill="#151d28" stroke="#26303f" />
+    <text x="72" y="296" font-size="13" fill="#dbe3ee">Control room</text>
+    <text x="72" y="312" font-size="11" fill="#7d8a9c">/api/* from the window or a tab</text>
+
+    <!-- arrow into gateway -->
+    <line x1="288" y1="230" x2="356" y2="230" stroke="#6aa5ff" stroke-width="1.6" marker-end="url(#arrow)" />
+    <text x="294" y="220" font-size="11" fill="#8b97a8">HTTP</text>
+
+    <!-- gateway -->
+    <rect x="364" y="70" width="540" height="320" rx="16" fill="#111721" stroke="#232c3a" />
+    <text x="388" y="100" font-size="15" font-weight="600" fill="#e9edf3">Gateway</text>
+    <text x="388" y="119" font-size="12" fill="#7d8a9c">one process, one port</text>
+
+    <rect x="388" y="136" width="228" height="52" rx="10" fill="#151d28" stroke="#26303f" />
+    <text x="404" y="158" font-size="13" fill="#dbe3ee">Router</text>
+    <text x="404" y="175" font-size="11" fill="#7d8a9c">both dialects, streaming or not</text>
+
+    <rect x="644" y="136" width="236" height="52" rx="10" fill="#151d28" stroke="#26303f" />
+    <text x="660" y="158" font-size="13" fill="#dbe3ee">Model gate</text>
+    <text x="660" y="175" font-size="11" fill="#7d8a9c">a disabled model is unknown, by name</text>
+
+    <rect x="388" y="204" width="228" height="52" rx="10" fill="#151d28" stroke="#26303f" />
+    <text x="404" y="226" font-size="13" fill="#dbe3ee">Context guard</text>
+    <text x="404" y="243" font-size="11" fill="#7d8a9c">trims to 40 000, reports the cut</text>
+
+    <rect x="644" y="204" width="236" height="52" rx="10" fill="#151d28" stroke="#26303f" />
+    <text x="660" y="226" font-size="13" fill="#dbe3ee">Catalog + prefs</text>
+    <text x="660" y="243" font-size="11" fill="#7d8a9c">tiers, per-model switches, balance</text>
+
+    <rect x="388" y="272" width="492" height="52" rx="10" fill="#151d28" stroke="#26303f" />
+    <text x="404" y="294" font-size="13" fill="#dbe3ee">Store</text>
+    <text x="452" y="294" font-size="11" fill="#7d8a9c">SQLite: keys, transcripts and the request log</text>
+    <text x="404" y="311" font-size="11" fill="#7d8a9c">%LOCALAPPDATA%\DeepAI-Proxy — replays a conversation from its tail</text>
+
+    <!-- internal arrows -->
+    <line x1="620" y1="162" x2="640" y2="162" stroke="#54637a" stroke-width="1.4" marker-end="url(#arrowMuted)" />
+    <line x1="502" y1="190" x2="502" y2="200" stroke="#54637a" stroke-width="1.4" marker-end="url(#arrowMuted)" />
+    <line x1="502" y1="258" x2="502" y2="268" stroke="#54637a" stroke-width="1.4" marker-end="url(#arrowMuted)" />
+    <line x1="762" y1="190" x2="762" y2="200" stroke="#54637a" stroke-width="1.4" marker-end="url(#arrowMuted)" />
+    <line x1="762" y1="258" x2="762" y2="268" stroke="#54637a" stroke-width="1.4" marker-end="url(#arrowMuted)" />
+
+    <text x="634" y="352" font-size="11" fill="#6f7d90">events stream to the control room over /api/events</text>
+
+    <!-- arrow to lane -->
+    <line x1="906" y1="214" x2="948" y2="214" stroke="#6aa5ff" stroke-width="1.6" marker-end="url(#arrow)" />
+    <line x1="948" y1="250" x2="906" y2="250" stroke="#54637a" stroke-width="1.4" marker-end="url(#arrowMuted)" />
+
+    <!-- lane -->
+    <rect x="952" y="140" width="212" height="184" rx="16" fill="#111721" stroke="#232c3a" />
+    <text x="976" y="172" font-size="15" font-weight="600" fill="#e9edf3">DeepAI Code lane</text>
+    <text x="976" y="194" font-size="12" fill="#7d8a9c">api.deepai.org</text>
+    <text x="976" y="222" font-size="11" fill="#8b97a8">prompt after the guard</text>
+    <text x="976" y="240" font-size="11" fill="#8b97a8">returns JSON or SSE</text>
+    <text x="976" y="272" font-size="11" fill="#8b97a8">/deepai_code/* passes</text>
+    <text x="976" y="288" font-size="11" fill="#8b97a8">through verbatim</text>
+
+    <!-- footer -->
+    <line x1="36" y1="418" x2="1164" y2="418" stroke="#1d2532" />
+    <text x="36" y="444" font-size="12" fill="#7d8a9c">Binds to 127.0.0.1 by default and walks to the next free port if that one is taken.</text>
+    <text x="36" y="464" font-size="12" fill="#7d8a9c">The window is a WebView on the same origin, so the same UI opens in a browser at the live address.</text>
+  </g>
+</svg>
