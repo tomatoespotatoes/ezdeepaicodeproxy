@@ -88,7 +88,10 @@ export function App() {
   const hidden = models.data ? models.data.rows.length - (served ?? 0) : null;
   const active = TABS.find((entry) => entry.id === tab) ?? TABS[0];
   const balance = data?.keys.find((key) => key.balance)?.balance ?? null;
-  const offline = status.error !== null && !data;
+  // Two failed polls in a row is four seconds of silence at this cadence: a
+  // lost gateway, not a blip. The numbers on screen are then the last ones it
+  // sent, and the window says so instead of showing frozen figures as current.
+  const offline = status.failures >= 2;
 
   const body = useMemo(() => {
     switch (tab) {
@@ -252,7 +255,8 @@ export function App() {
         {offline ? (
           <div style={{ padding: "12px 32px 0" }}>
             <Pill tone="danger" dot>
-              {status.error}
+              {status.error ?? "the gateway is not answering"} — everything below is the last
+              thing it sent
             </Pill>
           </div>
         ) : null}

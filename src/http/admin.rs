@@ -46,6 +46,15 @@ pub async fn status(State(state): State<Arc<AppState>>, headers: HeaderMap, uri:
     let runtime = state.runtime.read().await.clone();
     let (context_cap, output_cap) = state.effective_caps().await;
     let guard = state.guard_settings().await;
+    // The socket is the truth: the configured port is only a wish until it
+    // binds, and a move made from the control room changes the answer while
+    // the process is running.
+    let base_url = state
+        .server
+        .addr()
+        .await
+        .map(|addr| format!("http://{addr}"))
+        .unwrap_or_else(|| state.cfg.base_url());
 
     Json(json!({
         "version": crate::VERSION,
@@ -53,7 +62,7 @@ pub async fn status(State(state): State<Arc<AppState>>, headers: HeaderMap, uri:
         "origin": state.lane.origin(),
         "lane_version": state.lane.lane_version(),
         "machine_known": state.lane.machine().is_some(),
-        "base_url": state.cfg.base_url(),
+        "base_url": base_url,
         "caps": {
             "context": context_cap,
             "output": output_cap,
@@ -722,8 +731,10 @@ pub struct MoveBody {
     pub port: u16,
 }
 
-/// Move the listener. The restart happens off-request on purpose: the response
-/// has to leave through the very socket that is being replaced.
+/// Move the listener without losing the window that asked for it.
+///
+/// The replacement socket is bound before the old one stops accepting, and the
+/// reply carries the address that now answers, so the caller can follow it.
 pub async fn server_move(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
@@ -746,25 +757,22 @@ pub async fn server_move(
         .unwrap_or_else(|| state.cfg.server.host.clone());
     let port = body.port;
 
-    if let Err(err) = crate::server::probe_bind(&host, port).await {
-        return (
+    let old = state.server.addr().await.map(|addr| addr.to_string());
+    // A taken port fails here, while the old socket is still serving: nothing
+    // is interrupted and the caller gets one clear error.
+    match state.server.retarget(state.clone(), &host, port).await {
+        Ok(addr) => Json(json!({
+            "restarting": true,
+            "host": host,
+            "port": port,
+            "was": old,
+            "base_url": format!("http://{addr}"),
+        }))
+        .into_response(),
+        Err(err) => (
             StatusCode::CONFLICT,
             Json(json!({"error": err.to_string()})),
         )
-            .into_response();
+            .into_response(),
     }
-
-    let moved = state.clone();
-    let target_host = host.clone();
-    let old = state.server.addr().await.map(|addr| addr.to_string());
-    tokio::spawn(async move {
-        if let Err(err) = moved
-            .server
-            .restart(moved.clone(), &target_host, port)
-            .await
-        {
-            tracing::error!(error = %err, "port change failed");
-        }
-    });
-    Json(json!({"restarting": true, "host": host, "port": port, "was": old})).into_response()
 }

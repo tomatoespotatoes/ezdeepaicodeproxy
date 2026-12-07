@@ -24,6 +24,8 @@ type Resource<T> = {
   data: T | null;
   error: string | null;
   loading: boolean;
+  /// Consecutive failed polls. One blip is not an outage; three in a row is.
+  failures: number;
   reload: () => void;
 };
 
@@ -34,6 +36,7 @@ export function useResource<T>(
 ): Resource<T> {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [failures, setFailures] = useState(0);
   const [loading, setLoading] = useState(true);
   const [nonce, setNonce] = useState(0);
   const alive = useRef(true);
@@ -57,9 +60,11 @@ export function useResource<T>(
         // skip the whole subtree instead of re-rendering it twice a second.
         setData((previous) => (samePayload(previous, next) ? previous : next));
         setError(null);
+        setFailures(0);
       } catch (cause) {
         if (cancelled) return;
         setError(cause instanceof ApiError ? cause.message : String(cause));
+        setFailures((count) => count + 1);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -83,7 +88,7 @@ export function useResource<T>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [intervalMs, nonce, ...deps]);
 
-  return { data, error, loading, reload };
+  return { data, error, loading, failures, reload };
 }
 
 /** A clock that ticks, so "12s ago" is actually true. */

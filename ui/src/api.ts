@@ -178,7 +178,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       },
     });
   } catch (cause) {
-    throw new ApiError(`gateway unreachable: ${String(cause)}`, 0);
+    // Chromium's text for this is "TypeError: Failed to fetch", which says
+    // nothing to the person reading the toast. Keep it in the console and put
+    // the one fact that matters on screen: nothing answered at this address.
+    console.warn(`gateway request failed: ${path}`, cause);
+    throw new ApiError("the gateway is not answering on this address", 0);
   }
   const text = await response.text();
   const body = text ? safeJson(text) : null;

@@ -57,27 +57,10 @@ impl ServerControl {
 
     /// Bind and serve. Fails without disturbing a running listener.
     pub async fn start(&self, state: Arc<AppState>, host: &str, port: u16) -> Result<SocketAddr> {
-        let address: SocketAddr = format!("{host}:{port}").parse().map_err(|err| {
-            crate::Error::Config(format!("cannot parse {host}:{port} as an address: {err}"))
-        })?;
+        let address = parse_address(host, port)?;
         let listener = tokio::net::TcpListener::bind(address).await?;
         let bound = listener.local_addr()?;
-
-        let cancel = CancellationToken::new();
-        let token = cancel.clone();
-        let router = crate::http::router(state);
-
-        let task = tokio::spawn(async move {
-            let served = axum::serve(
-                listener,
-                router.into_make_service_with_connect_info::<SocketAddr>(),
-            )
-            .with_graceful_shutdown(async move { token.cancelled().await })
-            .await;
-            if let Err(err) = served {
-                tracing::error!(error = %err, "listener stopped with an error");
-            }
-        });
+        let (cancel, task) = spawn_serve(listener, state);
 
         // Only publish after the socket is actually bound and the task spawned.
         *self.inner.cancel.lock().await = Some(cancel);
@@ -88,18 +71,30 @@ impl ServerControl {
 
     /// Move to another address, keeping the old one alive until the new bind
     /// succeeded.
-    pub async fn restart(
+    ///
+    /// The new socket is listening before the old one stops accepting, so the
+    /// response that tells a window where to go goes out while both are live.
+    /// The old serve task is cancelled but deliberately not awaited: this runs
+    /// inside a request served by that very task, and waiting for it would
+    /// stall the handover until the shutdown timeout.
+    pub async fn retarget(
         &self,
         state: Arc<AppState>,
         host: &str,
         port: u16,
     ) -> Result<SocketAddr> {
-        // Probe first: this binds and immediately drops, so a taken port is
-        // reported without any interruption at all.
-        probe_bind(host, port).await?;
+        let address = parse_address(host, port)?;
+        let listener = tokio::net::TcpListener::bind(address).await?;
+        let bound = listener.local_addr()?;
+        let (cancel, task) = spawn_serve(listener, state);
 
-        self.stop().await;
-        self.start(state, host, port).await
+        let previous = self.inner.cancel.lock().await.replace(cancel);
+        *self.inner.task.lock().await = Some(task);
+        *self.inner.addr.lock().await = Some(bound);
+        if let Some(token) = previous {
+            token.cancel();
+        }
+        Ok(bound)
     }
 
     pub async fn stop(&self) {
@@ -113,15 +108,51 @@ impl ServerControl {
         }
         *self.inner.addr.lock().await = None;
     }
+
+    /// Move to another address from a caller that is not itself being served by
+    /// this socket, so it can afford the same handover as `retarget`.
+    pub async fn restart(&self, state: Arc<AppState>, host: &str, port: u16) -> Result<SocketAddr> {
+        self.retarget(state, host, port).await
+    }
 }
 
 /// Can this address be bound right now?
 pub async fn probe_bind(host: &str, port: u16) -> Result<()> {
-    let listener = tokio::net::TcpListener::bind(format!("{host}:{port}"))
+    let address = parse_address(host, port)?;
+    let listener = tokio::net::TcpListener::bind(address)
         .await
         .map_err(|err| crate::Error::Config(format!("cannot bind {host}:{port}: {err}")))?;
     drop(listener);
     Ok(())
+}
+
+fn parse_address(host: &str, port: u16) -> Result<SocketAddr> {
+    format!("{host}:{port}").parse().map_err(|err| {
+        crate::Error::Config(format!("cannot parse {host}:{port} as an address: {err}"))
+    })
+}
+
+/// Accept on `listener` until the token is cancelled. Returns the handle the
+/// control needs to stop it later.
+fn spawn_serve(
+    listener: tokio::net::TcpListener,
+    state: Arc<AppState>,
+) -> (CancellationToken, tokio::task::JoinHandle<()>) {
+    let cancel = CancellationToken::new();
+    let token = cancel.clone();
+    let router = crate::http::router(state);
+    let task = tokio::spawn(async move {
+        let served = axum::serve(
+            listener,
+            router.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .with_graceful_shutdown(async move { token.cancelled().await })
+        .await;
+        if let Err(err) = served {
+            tracing::error!(error = %err, "listener stopped with an error");
+        }
+    });
+    (cancel, task)
 }
 
 #[cfg(test)]

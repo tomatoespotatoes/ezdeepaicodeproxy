@@ -19,6 +19,22 @@ type Props = {
   after: (label: string, action: () => Promise<unknown>, tone?: "ok" | "error") => Promise<void>;
 };
 
+/**
+ * Walk this window to the socket that now answers.
+ *
+ * The page was served from the old port, so the gateway cannot redirect it: by
+ * the time the redirect would be sent, the old listener is gone. The new socket
+ * is already accepting when the move returns, so one navigation is enough.
+ */
+function follow(baseUrl: string) {
+  const target = new URL(baseUrl);
+  // 0.0.0.0 means every interface; a local window reaches it as loopback.
+  if (target.hostname === "0.0.0.0" || target.hostname === "[::]" || target.hostname === "::") {
+    target.hostname = "127.0.0.1";
+  }
+  window.setTimeout(() => window.location.replace(`${target.origin}/`), 300);
+}
+
 export function SettingsPage({ status, push, after }: Props) {
   const settings = useResource<Settings>(() => api.settings(), 15000);
   const [host, setHost] = useState("");
@@ -98,9 +114,17 @@ export function SettingsPage({ status, push, after }: Props) {
       push(`Already listening on ${live}`, "ok");
       return;
     }
-    void after(`Moving the listener to ${host.trim()}:${parsed}`, () =>
-      api.moveServer(host.trim(), parsed),
-    );
+    // Not routed through `after`: that reloads five resources on the socket
+    // this page is about to leave, which only produces connection errors.
+    void (async () => {
+      try {
+        const moved = await api.moveServer(host.trim(), parsed);
+        push(`Moving the listener to ${host.trim()}:${parsed}`, "ok");
+        follow(moved.base_url);
+      } catch (cause) {
+        push(cause instanceof Error ? cause.message : String(cause), "error");
+      }
+    })();
   };
 
   return (
