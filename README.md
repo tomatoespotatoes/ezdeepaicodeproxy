@@ -1,6 +1,4 @@
-<img src="docs/banner.png" width="720" alt="DeepAI-Proxy" />
-
-# DeepAI-Proxy
+<h1><img src="docs/DeepAIProxyWhite.png" width="44" height="44" align="absmiddle" alt="" />&nbsp; DeepAI-Proxy</h1>
 
 A local gateway that lets OpenAI-style and Anthropic-style clients talk to the DeepAI Code lane, and records what it did to each request on the way.
 
