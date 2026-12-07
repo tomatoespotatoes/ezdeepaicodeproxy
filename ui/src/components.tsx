@@ -7,6 +7,7 @@
  */
 
 import { type ReactNode, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { formatCompact } from "./format";
 import type { Toast } from "./hooks";
 
@@ -332,7 +333,7 @@ export function Dialog({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  return (
+  return createPortal(
     <div className="scrim" onClick={onClose}>
       <div
         className="dialog"
@@ -349,7 +350,8 @@ export function Dialog({
           {actions}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

@@ -169,7 +169,7 @@ export function KeysPage({ rows, loading, totals, after }: Props) {
               </button>
               <button
                 className="btn btn-primary"
-                style={{ background: "var(--danger)", borderColor: "var(--danger)", color: "#1a0b0d" }}
+                style={{ background: "var(--danger)", borderColor: "var(--danger)", color: "var(--danger-ink)" }}
                 onClick={() => {
                   const label = pendingDelete.label;
                   setPendingDelete(null);

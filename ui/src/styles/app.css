@@ -25,11 +25,13 @@ body {
   font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  caret-color: var(--accent-text);
   overflow: hidden;
 }
 
 ::selection {
-  background: var(--accent-soft);
+  background: color-mix(in oklab, var(--accent) 45%, transparent);
+  color: var(--text);
 }
 
 /* One keyboard ring for everything that can take focus. Components may move
@@ -263,17 +265,6 @@ h2 {
   color: var(--text);
 }
 
-.nav-item[aria-current="page"]::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 7px;
-  bottom: 7px;
-  width: 2px;
-  border-radius: var(--r-pill);
-  background: var(--accent);
-}
-
 .nav-glyph {
   color: var(--text-muted);
   font-size: 13px;
@@ -336,7 +327,14 @@ h2 {
   gap: var(--s4);
   padding: var(--s4) var(--s6);
   border-bottom: 1px solid var(--border);
-  background: var(--bg);
+  /* One faint indigo wash at the top-left, the only light source in the room. */
+  background:
+    radial-gradient(
+      900px 180px at 12% -60%,
+      color-mix(in oklab, var(--accent) 16%, transparent),
+      transparent 72%
+    ),
+    var(--bg);
   position: relative;
   z-index: 30;
 }
@@ -729,7 +727,7 @@ button.pill {
 
 .btn-danger {
   color: var(--danger);
-  border-color: rgba(239, 97, 110, 0.3);
+  border-color: color-mix(in oklab, var(--danger) 32%, transparent);
   background: transparent;
 }
 
@@ -910,6 +908,10 @@ table.data th {
   text-align: left;
   white-space: nowrap;
   border-bottom: 1px solid var(--border);
+  font-size: var(--fs-micro);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
 }
 
 table.data td {
@@ -1125,8 +1127,8 @@ table.data td.right {
 .scrim {
   position: fixed;
   inset: 0;
-  background: color-mix(in oklab, var(--bg) 68%, transparent);
-  backdrop-filter: blur(2px);
+  background: color-mix(in oklab, var(--bg) 74%, transparent);
+  backdrop-filter: blur(6px);
   display: grid;
   place-items: center;
   z-index: 60;
@@ -1135,7 +1137,7 @@ table.data td.right {
 
 .dialog {
   width: min(560px, calc(100vw - 48px));
-  background: var(--panel);
+  background: var(--panel-hi);
   border: 1px solid var(--border-hi);
   border-radius: var(--r-md);
   box-shadow: var(--shadow-pop);
@@ -1144,6 +1146,13 @@ table.data td.right {
   flex-direction: column;
   gap: var(--s5);
   animation: toast-in var(--t-med) var(--ease) both;
+}
+
+/* The dialog takes focus so the page behind it stops reacting, but the ring
+ * belongs on the control that will act, not around the whole panel. */
+.dialog:focus,
+.dialog:focus-visible {
+  outline: none;
 }
 
 /* ---------- misc ---------- */

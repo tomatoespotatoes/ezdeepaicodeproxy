@@ -1,12 +1,13 @@
 /* Design tokens.
  *
- * One fixed appearance: a dark control-room palette and one typeface,
- * Bricolage Grotesque. There is no theme, accent, wallpaper or font picker;
- * the product reads the same for everyone.
+ * One fixed appearance: an OLED-midnight control room. The palette is taken
+ * from Linear's dark surface system — a near-black page (#08090a), panels one
+ * step up, borders at 8% white, and one indigo accent. There is no theme,
+ * accent, wallpaper or font picker; the product reads the same for everyone.
  *
  * Rhythm: 4px base. Body text is 13px on a 1.55 line height; page titles are
  * bold at 26px; card titles are the same family at normal weight. Controls are
- * 32px tall and cards pad 20. Nothing may set its own margin — if a gap is
+ * 32px tall and cards pad 18. Nothing may set its own margin — if a gap is
  * needed it comes from a stack.
  */
 
@@ -79,30 +80,32 @@
   --control-h: 32px;
   --card-pad: 18px;
 
-  /* ---- palette: Midnight ---- */
-  --bg: #0a0d12;
-  --panel: #12161c;
-  --panel-hi: #1a1f27;
-  --panel-2: #0d1116;
-  --text: #e9edf3;
-  --text-dim: #9aa4b2;
-  --text-muted: #8b95a5;
-  --border: color-mix(in oklab, var(--text) 9%, transparent);
-  --border-hi: color-mix(in oklab, var(--text) 17%, transparent);
+  /* ---- palette: OLED midnight ---- */
+  --bg: #08090a;
+  --panel: #0e0f11;
+  --panel-hi: #17181b;
+  --panel-2: #0b0c0e;
+  --text: #f7f8f8;
+  --text-dim: #b7bec8;
+  --text-muted: #8a8f98;
+  --border: color-mix(in oklab, #ffffff 8%, transparent);
+  --border-hi: color-mix(in oklab, #ffffff 15%, transparent);
   --ok: #4cc38a;
-  --warn: #d9a340;
-  --danger: #e5677a;
-  --btn-bg: #e9edf3;
-  --btn-ink: #0b0e13;
-  --shadow-pop: 0 20px 48px rgb(0 0 0 / 0.55), 0 2px 8px rgb(0 0 0 / 0.4);
-  --chart-grid: color-mix(in oklab, var(--text) 8%, transparent);
+  --warn: #e0b341;
+  --danger: #f07180;
+  --danger-ink: #1a0b0d;
+  --btn-bg: #e6e6e7;
+  --btn-ink: #08090a;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px rgb(0 0 0 / 0.22);
+  --shadow-pop: 0 18px 48px rgb(0 0 0 / 0.66), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --chart-grid: color-mix(in oklab, var(--text) 7%, transparent);
 
-  /* ---- accent: blue, fixed ---- */
-  --accent: #6aa5ff;
-  --accent-ink: #08111f;
-  --accent-soft: color-mix(in oklab, var(--accent) 14%, transparent);
-  --accent-line: color-mix(in oklab, var(--accent) 34%, transparent);
-  --accent-text: var(--accent);
+  /* ---- accent: indigo, fixed ---- */
+  --accent: #5e6ad2;
+  --accent-ink: #08090f;
+  --accent-soft: color-mix(in oklab, var(--accent) 18%, transparent);
+  --accent-line: color-mix(in oklab, var(--accent) 42%, transparent);
+  --accent-text: #939df4;
 }
 
 @media (prefers-reduced-motion: reduce) {
