@@ -18,6 +18,9 @@
 /ui/shots
 /ui/tsconfig.tsbuildinfo
 
+# Release archives: the built zip is published as a release asset, not committed
+/*.zip
+
 # Editor / OS
 .vscode/
 .idea/

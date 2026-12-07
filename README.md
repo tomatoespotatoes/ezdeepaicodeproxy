@@ -47,7 +47,7 @@ Start-with-Windows is a per-user `HKCU\...\Run` value written from Settings. It 
 
 ## Install
 
-1. Download `DeepAI-Proxy-0.1.0-win64.zip` from the [v0.1.0 release](../../releases/tag/v0.1.0) and unzip it anywhere. The same archive is at the repository root. `SHA256SUMS.txt` inside holds the executable's checksum.
+1. Download `DeepAI-Proxy-0.1.0-win64.zip` from the [v0.1.0 release](../../releases/tag/v0.1.0) and unzip it anywhere. `SHA256SUMS.txt` inside holds the executable's checksum.
 2. Run it. The exe is unsigned, so SmartScreen will warn once: choose **More info → Run anyway**. There's no installer, no service, and no admin rights needed.
 3. Open **Keys** and add a DeepAI API key. It's checked against the lane before it's stored, so a key that was added is a key that works.
 4. Point your client at the address in the sidebar:
