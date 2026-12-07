@@ -47,7 +47,7 @@ Start-with-Windows is a per-user `HKCU\...\Run` value written from Settings. It 
 
 ## Install
 
-1. Download `DeepAI-Proxy-0.1.0-win64.zip` from the [v0.1.0 release](../../releases/tag/v0.1.0) and unzip it anywhere. `SHA256SUMS.txt` inside holds the executable's checksum.
+1. Download `DeepAI-Proxy-0.1.0-win64.zip` from the [v0.1.0 release](../../releases/tag/v0.1.0) and unzip it anywhere. The same archive is at the repository root. `SHA256SUMS.txt` inside holds the executable's checksum.
 2. Run it. The exe is unsigned, so SmartScreen will warn once: choose **More info → Run anyway**. There's no installer, no service, and no admin rights needed.
 3. Open **Keys** and add a DeepAI API key. It's checked against the lane before it's stored, so a key that was added is a key that works.
 4. Point your client at the address in the sidebar:
@@ -129,7 +129,6 @@ Not done:
 - Auto-update, checked against published checksums.
 - Per-key routing. The store keeps a priority and cooldown per key, but the UI can't set either.
 - Linux and macOS. The shell, tray and autostart code are Windows-specific.
-- A licence. None has been chosen, so default copyright applies.
 
 ## Credits
 
@@ -137,3 +136,13 @@ Not done:
 - [Bridge](https://github.com/Bonevane/Bridge#readme), whose README layout this one started from
 - [Tauri](https://tauri.app), [Axum](https://github.com/tokio-rs/axum), [Tokio](https://tokio.rs), [rusqlite](https://github.com/rusqlite/rusqlite), [tiktoken-rs](https://github.com/zurawiki/tiktoken-rs)
 - [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), under the SIL Open Font License
+
+## Disclaimer
+
+This is an unofficial, third-party project. It is not affiliated with or endorsed by DeepAI.
+
+Using it may go against DeepAI's terms of service, and DeepAI could suspend or ban an account that uses it. The author is not responsible for banned or suspended accounts, lost balance, or any legal or other consequences of using this software. You use it at your own risk.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
