@@ -65,9 +65,15 @@ export function TrafficPage({ rows, stats, loading }: Props) {
             />
           </div>
           <span className="label muted">
-            {stats
-              ? `${formatInt(stats.requests)} requests · ${formatInt(stats.errors)} errors · avg ${formatMillis(stats.avg_upstream_ms)} upstream`
-              : "loading"}
+            {stats ? (
+              <>
+                <span className="figure">{formatInt(stats.requests)}</span> requests ·{" "}
+                <span className="figure">{formatInt(stats.errors)}</span> errors · avg{" "}
+                <span className="figure">{formatMillis(stats.avg_upstream_ms)}</span> upstream
+              </>
+            ) : (
+              "loading"
+            )}
           </span>
         </div>
         <p className="label muted" style={{ margin: 0 }}>
@@ -100,7 +106,7 @@ export function TrafficPage({ rows, stats, loading }: Props) {
                 <th scope="col" className="right col-out">Out</th>
                 <th scope="col">Guard</th>
                 <th scope="col" className="right">Latency</th>
-                <th scope="col" className="right" style={{ width: 90 }}>
+                <th scope="col" className="right col-when" style={{ width: 90 }}>
                   When
                 </th>
               </tr>
@@ -124,19 +130,21 @@ export function TrafficPage({ rows, stats, loading }: Props) {
                     }}
                   >
                     <td>
-                      <Pill tone={statusTone(record.status)}>{record.status}</Pill>
+                      <Pill tone={statusTone(record.status)}>
+                        <span className="figure">{record.status}</span>
+                      </Pill>
                     </td>
                     <td className="mono">{record.route.replace("/v1", "")}</td>
                     <td className="strong">{record.model ?? "—"}</td>
-                    <td className="right mono">
+                    <td className="right figure">
                       {formatInt(record.est_tokens)} → {formatInt(record.prompt_tokens)}
                     </td>
-                    <td className="right mono col-out">{formatInt(record.completion_tokens)}</td>
+                    <td className="right figure col-out">{formatInt(record.completion_tokens)}</td>
                     <td>
                       <GuardText record={record} />
                     </td>
-                    <td className="right mono">{formatMillis(record.upstream_ms)}</td>
-                    <td className="right mono muted">{formatAge(now - record.at)}</td>
+                    <td className="right figure">{formatMillis(record.upstream_ms)}</td>
+                    <td className="right figure muted col-when">{formatAge(now - record.at)}</td>
                   </tr>,
                   expanded ? (
                     <tr key={`${record.id}-detail`} className="ledger-detail">
@@ -144,7 +152,7 @@ export function TrafficPage({ rows, stats, loading }: Props) {
                         <dl className="ledger-detail-inner">
                           <div>
                             <dt>When</dt>
-                            <dd>{formatClock(record.at)}</dd>
+                            <dd className="figure">{formatClock(record.at)}</dd>
                           </div>
                           <div>
                             <dt>Key</dt>
@@ -152,19 +160,19 @@ export function TrafficPage({ rows, stats, loading }: Props) {
                           </div>
                           <div>
                             <dt>Ratio</dt>
-                            <dd>{formatRatio(record.ratio)}</dd>
+                            <dd className="figure">{formatRatio(record.ratio)}</dd>
                           </div>
                           <div>
                             <dt>Cap</dt>
-                            <dd>{formatInt(record.cap)}</dd>
+                            <dd className="figure">{formatInt(record.cap)}</dd>
                           </div>
                           <div>
                             <dt>Upstream</dt>
-                            <dd>{formatMillis(record.upstream_ms)}</dd>
+                            <dd className="figure">{formatMillis(record.upstream_ms)}</dd>
                           </div>
                           <div>
                             <dt>Total</dt>
-                            <dd>{formatMillis(record.total_ms)}</dd>
+                            <dd className="figure">{formatMillis(record.total_ms)}</dd>
                           </div>
                           <div>
                             <dt>Finish</dt>
@@ -184,7 +192,7 @@ export function TrafficPage({ rows, stats, loading }: Props) {
                           </div>
                           <div>
                             <dt>Guard</dt>
-                            <dd>
+                            <dd className="figure">
                               {record.restored} restored · {record.trimmed} trimmed ·{" "}
                               {record.truncated} truncated
                             </dd>

@@ -9,19 +9,21 @@ import { api, subscribeEvents, type GatewayEvent, type Status } from "./api";
 import { LiveDot, Pill, Toasts } from "./components";
 import { SECTION_ICON } from "./icons";
 import { useResource, useToasts } from "./hooks";
-import { formatBalance, formatCompact, formatInt, formatUptime, plural } from "./format";
+import { formatBalance, formatCompact, formatInt, formatUptime } from "./format";
 import { isDesktop, invokeDesktop } from "./desktop";
 import { Overview } from "./pages/Overview";
+import { ChatPage } from "./pages/Chat";
 import { ModelsPage } from "./pages/Models";
 import { KeysPage } from "./pages/Keys";
 import { TrafficPage } from "./pages/Traffic";
 import { SessionsPage } from "./pages/Sessions";
 import { SettingsPage } from "./pages/Settings";
 
-export type Tab = "overview" | "models" | "keys" | "traffic" | "sessions" | "settings";
+export type Tab = "overview" | "chat" | "models" | "keys" | "traffic" | "sessions" | "settings";
 
 const TABS: { id: Tab; title: string; hint: string }[] = [
   { id: "overview", title: "Overview", hint: "Lane, accounts, and what just happened" },
+  { id: "chat", title: "Chat", hint: "Talk to a served model from this window" },
   { id: "models", title: "Models", hint: "What this gateway is willing to serve" },
   { id: "keys", title: "Keys", hint: "Credentials and Theos balance" },
   { id: "traffic", title: "Traffic", hint: "Every request, with the guard's decision" },
@@ -71,6 +73,14 @@ export function App() {
     });
   }, [after]);
 
+  // Chat writes through the same lane as any client. These reloads are silent:
+  // they update Traffic and Sessions behind the page, not a toast per turn.
+  const onActivity = useCallback(() => {
+    status.reload();
+    requests.reload();
+    conversations.reload();
+  }, [status, requests, conversations]);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
@@ -106,6 +116,17 @@ export function App() {
             onNavigate={setTab}
             onRefresh={refreshAll}
             after={after}
+          />
+        );
+      case "chat":
+        return (
+          <ChatPage
+            models={models.data?.rows ?? null}
+            loading={models.loading}
+            offline={offline}
+            onOpenModels={() => setTab("models")}
+            push={push}
+            onActivity={onActivity}
           />
         );
       case "models":
@@ -148,7 +169,7 @@ export function App() {
           <SettingsPage status={data} push={push} after={after} />
         );
     }
-  }, [tab, data, served, hidden, status.loading, requests, keys, models, conversations, events, refreshAll, after, push]);
+  }, [tab, data, served, hidden, status.loading, requests, keys, models, conversations, events, refreshAll, after, push, offline, onActivity]);
 
   return (
     <div className="app">
@@ -189,10 +210,18 @@ export function App() {
             <span className="metric" style={{ fontSize: 22 }}>
               {served ?? "—"}
             </span>
-            <span className="label muted">of {data?.catalog.models ?? "—"}</span>
+            <span className="label muted">
+              of <span className="figure">{data?.catalog.models ?? "—"}</span>
+            </span>
           </div>
           <span className="label muted">
-            {hidden ? `${hidden} disabled` : "every model is on"}
+            {hidden ? (
+              <>
+                <span className="figure">{hidden}</span> disabled
+              </>
+            ) : (
+              "every model is on"
+            )}
           </span>
         </div>
 
@@ -268,13 +297,17 @@ export function App() {
 
       <footer className="statusbar">
         <span className="status-caps">
-          Context {formatInt(data?.caps.context)} tokens · Output {formatInt(data?.caps.output)} ·
-          Memory {data?.guard.memory_turns ?? "—"} turns / {data?.guard.memory_sessions ?? "—"}{" "}
-          sessions · Estimates {data?.guard.estimator ?? "—"}
+          Context <span className="figure">{formatInt(data?.caps.context)}</span> tokens · Output{" "}
+          <span className="figure">{formatInt(data?.caps.output)}</span> · Memory{" "}
+          <span className="figure">{data?.guard.memory_turns ?? "—"}</span> turns /{" "}
+          <span className="figure">{data?.guard.memory_sessions ?? "—"}</span> sessions · Estimates{" "}
+          {data?.guard.estimator ?? "—"}
         </span>
         <span>
-          {formatInt(data?.stats.trimmed)} tokens trimmed ·{" "}
-          {plural(data?.stats.requests ?? 0, "request")} · up {formatUptime(data?.uptime_secs)}
+          <span className="figure">{formatInt(data?.stats.trimmed)}</span> tokens trimmed ·{" "}
+          <span className="figure">{formatInt(data?.stats.requests ?? 0)}</span>{" "}
+          {(data?.stats.requests ?? 0) === 1 ? "request" : "requests"} · up{" "}
+          <span className="figure">{formatUptime(data?.uptime_secs)}</span>
         </span>
       </footer>
 

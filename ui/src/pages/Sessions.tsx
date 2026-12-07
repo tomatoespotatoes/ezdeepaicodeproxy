@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { api, type ConversationSummary, type Turn } from "../api";
 import { Card, Empty, Pill, Skeleton } from "../components";
-import { formatAge, formatClock, formatInt, shortId } from "../format";
+import { formatAge, formatClock, formatInt, plural, shortId } from "../format";
 
 type Props = {
   rows: ConversationSummary[] | null;
@@ -65,9 +65,16 @@ export function SessionsPage({ rows, loading, after }: Props) {
         }
       >
         <p className="label muted" style={{ margin: 0 }}>
-          {rows
-            ? `${formatInt(rows.length)} conversations · ${formatInt(totalTurns)} turns on disk`
-            : "loading"}{" "}
+          {rows ? (
+            <>
+              <span className="figure">{formatInt(rows.length)}</span>{" "}
+              {rows.length === 1 ? "conversation" : "conversations"} ·{" "}
+              <span className="figure">{formatInt(totalTurns)}</span>{" "}
+              {totalTurns === 1 ? "turn" : "turns"} on disk
+            </>
+          ) : (
+            "loading"
+          )}{" "}
           · replayed server-side when a client sends only a tail, so a restart does not forget.
         </p>
       </Card>
@@ -97,15 +104,19 @@ export function SessionsPage({ rows, loading, after }: Props) {
                     <span className="mono" style={{ color: "var(--text)" }}>
                       {shortId(row.id, 30)}
                     </span>
-                    <span className="label muted">{formatAge(now - row.updated_at)}</span>
+                    <span className="label muted">
+                      <span className="figure">{formatAge(now - row.updated_at)}</span>
+                    </span>
                   </div>
                   <div className="row" style={{ gap: 10 }}>
                     <span className="label">{row.model ?? "—"}</span>
-                    <Pill tone="idle">{row.turns} turns</Pill>
-                    <span className="mono muted" style={{ fontSize: 11 }}>
+                    <Pill tone="idle">
+                      <span className="figure">{plural(row.turns, "turn")}</span>
+                    </Pill>
+                    <span className="figure muted" style={{ fontSize: 11 }}>
                       ~{formatInt(row.est_tokens)} tok
                     </span>
-                    <span className="mono muted" style={{ fontSize: 11 }}>
+                    <span className="figure muted" style={{ fontSize: 11 }}>
                       ×{row.ratio.toFixed(2)}
                     </span>
                   </div>
@@ -117,7 +128,15 @@ export function SessionsPage({ rows, loading, after }: Props) {
           {selected ? (
             <Card
               title="Replay"
-              note={current ? `${current.turns} turns · created ${formatClock(current.created_at)}` : undefined}
+              note={
+                current ? (
+                  <>
+                    <span className="figure">{current.turns}</span>{" "}
+                    {current.turns === 1 ? "turn" : "turns"} · created{" "}
+                    <span className="figure">{formatClock(current.created_at)}</span>
+                  </>
+                ) : undefined
+              }
               actions={
                 <div className="row">
                   <button className="btn btn-sm" onClick={() => setSelected(null)}>
@@ -171,7 +190,7 @@ export function SessionsPage({ rows, loading, after }: Props) {
                           <strong style={{ fontWeight: 500 }}>{turn.role}</strong>
                           {turn.has_tool_calls ? <Pill tone="accent">tool call</Pill> : null}
                         </div>
-                        <span className="mono muted" style={{ fontSize: 11 }}>
+                        <span className="figure muted" style={{ fontSize: 11 }}>
                           {turn.tokens} tok · {turn.chars} ch
                         </span>
                       </div>

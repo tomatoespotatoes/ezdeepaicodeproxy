@@ -35,11 +35,16 @@ The desktop app is a Tauri 2 shell around a React UI served by the gateway itsel
 | Page | Shows |
 | :--- | :--- |
 | Overview | Request, token and trim counts; lane health; live event feed |
+| Chat | Talk to a served model: model picker with provider marks, streaming replies, image and text uploads |
 | Models | The lane's catalog, which models this gateway serves, per-model switches |
 | Keys | Stored key, whether the lane accepts it, remaining balance |
 | Traffic | Every request: route, model, estimated → actual tokens, guard action, latency |
 | Sessions | Stored conversations and their turns; replay and delete |
 | Settings | Listen address, context and output caps, memory limits, autostart |
+
+Chat is not a second client with its own rules. It posts to `/api/chat`, which runs the same handler as `/v1/chat/completions`, so the context guard, key failover, Traffic row and Sessions transcript are the ones every other client gets. Images are sent as data URLs only to models whose catalog entry lists image input; text files are inlined with their filename; anything else is refused with the reason instead of being dropped.
+
+![Chat page](docs/screenshots/chat.png)
 
 ![Traffic page](docs/screenshots/traffic.png)
 
@@ -68,7 +73,7 @@ The window needs the Microsoft Edge WebView2 runtime. Windows 11 includes it; Wi
 | | |
 | :--- | :--- |
 | **Binding** | `127.0.0.1:8788` only. If that port is taken, it tries the next free one. |
-| **Token** | Off by default. Set `DEEPLANE_GATEWAY_TOKEN` and every `/v1` and `/api` call must present it, as `Authorization: Bearer`, `x-api-key`, `api-key`, `x-gateway-token`, or an `api_key` query parameter. Comparison is constant-time. |
+| **Token** | Off by default. Set `DEEPLANE_GATEWAY_TOKEN` and every `/v1` call, and every `/api` call except `/api/chat`, must present it, as `Authorization: Bearer`, `x-api-key`, `api-key`, `x-gateway-token`, or an `api_key` query parameter. Comparison is constant-time. `/api/chat` is the window's own loopback route and stays open so the Chat page works without a token it cannot hold. |
 | **No token set** | Anything that can reach the port can use it. CORS is permissive so the window and a browser tab share an origin, which also means a web page that can reach localhost isn't blocked by the browser. If that's a concern on your machine, set a token. |
 | **Your API key** | Stored in plaintext in the SQLite file under your user profile, protected only by NTFS permissions. The app doesn't encrypt it. Treat the file as a secret. |
 | **Transcripts** | Stored in the same database. Delete sessions from the window, or delete the file to remove everything. |
@@ -116,7 +121,7 @@ No protocol libraries: both wire formats, the guard, the tokenizer glue and the 
 
 - **Gateway:** Rust, Axum on Tokio. SSE relay, request log, SSE event stream for the UI.
 - **Desktop shell:** Tauri 2. One WebView on the gateway origin, tray menu, hide-on-close, autostart.
-- **UI:** React 19, TypeScript, Vite, plain CSS. Bricolage Grotesque and Cascadia Mono, bundled.
+- **UI:** React 19, TypeScript, Vite, plain CSS. Bricolage Grotesque for interface text, Open Sans for figures and Cascadia Mono for identifiers, all bundled.
 - **Storage:** SQLite via `rusqlite` (bundled) for keys, conversations, messages, requests and model stats.
 
 ## Status
@@ -128,6 +133,7 @@ Not done:
 - Installer and code signing. The release is a bare unsigned exe.
 - Auto-update, checked against published checksums.
 - Per-key routing. The store keeps a priority and cooldown per key, but the UI can't set either.
+- Gateway token and the window. The `/api` pages enforce the token, but the bundled window does not present one, so with `DEEPLANE_GATEWAY_TOKEN` set the pages report offline. The Chat route is the exception described under Security.
 - Linux and macOS. The shell, tray and autostart code are Windows-specific.
 
 ## Credits
@@ -136,6 +142,8 @@ Not done:
 - [Bridge](https://github.com/Bonevane/Bridge#readme), whose README layout this one started from
 - [Tauri](https://tauri.app), [Axum](https://github.com/tokio-rs/axum), [Tokio](https://tokio.rs), [rusqlite](https://github.com/rusqlite/rusqlite), [tiktoken-rs](https://github.com/zurawiki/tiktoken-rs)
 - [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), under the SIL Open Font License
+- [Open Sans](https://github.com/googlefonts/opensans), under the SIL Open Font License
+- [LobeHub icons](https://github.com/lobehub/lobe-icons), MIT, for the provider marks in Chat
 
 ## Disclaimer
 

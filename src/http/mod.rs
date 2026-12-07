@@ -619,6 +619,7 @@ pub fn router(state: Arc<AppState>) -> axum::Router {
         .route("/v1/models/{id}", get(routes::model_by_id))
         .route("/models/{id}", get(routes::model_by_id))
         .route("/v1/chat/completions", post(routes::chat))
+        .route("/api/chat", post(routes::ui_chat))
         .route("/v1/messages", post(routes::messages))
         .route("/v1/messages/count_tokens", post(routes::count_tokens))
         .route("/api/status", get(admin::status))

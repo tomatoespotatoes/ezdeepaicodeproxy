@@ -96,12 +96,20 @@ export function Overview({
         <Stat
           label="Requests 24h"
           value={formatInt(status.stats.requests_24h)}
-          note={`${formatInt(status.stats.requests)} all time`}
+          note={
+            <>
+              <span className="figure">{formatInt(status.stats.requests)}</span> all time
+            </>
+          }
         />
         <Stat
           label="Prompt tokens"
           value={formatInt(status.stats.prompt_tokens)}
-          note={`${formatInt(status.stats.completion_tokens)} generated`}
+          note={
+            <>
+              <span className="figure">{formatInt(status.stats.completion_tokens)}</span> generated
+            </>
+          }
         />
         <Stat
           label="Trimmed"
@@ -116,7 +124,12 @@ export function Overview({
         <Stat
           label="Estimator"
           value={averageRatio.toFixed(2)}
-          note={`${plural(status.ratios.length, "model")} calibrated`}
+          note={
+            <>
+              <span className="figure">{status.ratios.length}</span>{" "}
+              {status.ratios.length === 1 ? "model" : "models"} calibrated
+            </>
+          }
           tone={Math.abs(averageRatio - 1) > 0.15 ? "warn" : undefined}
         />
       </div>
@@ -127,7 +140,8 @@ export function Overview({
         note="last 60 minutes"
         actions={
           <span className="label muted">
-            {plural(volumeTotal, "request")} · peak {Math.max(0, ...volume)} per bucket
+            <span className="figure">{plural(volumeTotal, "request")}</span> · peak{" "}
+            <span className="figure">{Math.max(0, ...volume)}</span> per bucket
           </span>
         }
       >
@@ -161,7 +175,7 @@ export function Overview({
             <KV
               rows={[
                 ["Origin", <span className="mono">{status.origin}</span>],
-                ["Lane version", <span className="mono">{status.lane_version}</span>],
+                ["Lane version", <span className="figure">{status.lane_version}</span>],
                 [
                   "Machine",
                   status.machine_known ? (
@@ -170,11 +184,17 @@ export function Overview({
                     <Pill tone="warn">not derived</Pill>
                   ),
                 ],
-                ["Catalog", <span>{status.catalog.models} models · {status.catalog.free} free</span>],
+                [
+                  "Catalog",
+                  <span>
+                    <span className="figure">{status.catalog.models}</span> models ·{" "}
+                    <span className="figure">{status.catalog.free}</span> free
+                  </span>,
+                ],
                 [
                   "Fetched",
                   <span className="row">
-                    {formatAge(status.catalog.age_secs)}
+                    <span className="figure">{formatAge(status.catalog.age_secs)}</span>
                     <Pill tone={status.catalog.error ? "warn" : "ok"} dot>
                       {status.catalog.error ? "degraded" : "healthy"}
                     </Pill>
@@ -218,8 +238,8 @@ export function Overview({
             ) : null}
             <KV
               rows={[
-                ["Context cap", <span className="mono">{formatInt(status.caps.context)}</span>],
-                ["Output cap", <span className="mono">{formatInt(status.caps.output)}</span>],
+                ["Context cap", <span className="figure">{formatInt(status.caps.context)}</span>],
+                ["Output cap", <span className="figure">{formatInt(status.caps.output)}</span>],
                 ["Estimator", <span className="mono">{status.guard.estimator}</span>],
                 [
                   "Calibration",
@@ -232,10 +252,11 @@ export function Overview({
                 [
                   "Memory",
                   <span>
-                    {status.guard.memory_turns} turns · {status.guard.memory_sessions} sessions
+                    <span className="figure">{status.guard.memory_turns}</span> turns ·{" "}
+                    <span className="figure">{status.guard.memory_sessions}</span> sessions
                   </span>,
                 ],
-                ["Transcripts", <span className="mono">{formatInt(status.stats.conversations)}</span>],
+                ["Transcripts", <span className="figure">{formatInt(status.stats.conversations)}</span>],
               ]}
             />
             <button className="btn btn-ghost btn-sm" onClick={() => onNavigate("traffic")}>
@@ -277,7 +298,7 @@ export function Overview({
                       </div>
                       <div className="row" style={{ gap: 6 }}>
                         <span className="label muted">Theos</span>
-                        <span className="mono" style={{ color: "var(--accent-text)" }}>
+                        <span className="figure" style={{ color: "var(--text)" }}>
                           {formatBalance(key.balance)}
                         </span>
                       </div>
@@ -287,7 +308,8 @@ export function Overview({
                         {key.mask}
                       </span>
                       <span className="label">
-                        {key.ok_count} ok · {key.fail_count} failed
+                        <span className="figure">{key.ok_count}</span> ok ·{" "}
+                        <span className="figure">{key.fail_count}</span> failed
                       </span>
                     </div>
                     <button
@@ -351,25 +373,27 @@ export function Overview({
                   <th scope="col" className="right">Est → actual</th>
                   <th scope="col">Guard</th>
                   <th scope="col" className="right">Latency</th>
-                  <th scope="col" className="right">When</th>
+                  <th scope="col" className="right col-when">When</th>
                 </tr>
               </thead>
               <tbody>
                 {requests.slice(0, 6).map((record) => (
                   <tr key={record.id}>
                     <td>
-                      <Pill tone={statusTone(record.status)}>{record.status}</Pill>
+                      <Pill tone={statusTone(record.status)}>
+                        <span className="figure">{record.status}</span>
+                      </Pill>
                     </td>
                     <td className="mono">{record.route.replace("/v1", "")}</td>
                     <td className="strong">{record.model ?? "—"}</td>
-                    <td className="right mono">
+                    <td className="right figure">
                       {formatInt(record.est_tokens)} → {formatInt(record.prompt_tokens)}
                     </td>
                     <td>
                       <GuardText record={record} />
                     </td>
-                    <td className="right mono">{formatMillis(record.upstream_ms)}</td>
-                    <td className="right mono muted">{formatAge(now - record.at)}</td>
+                    <td className="right figure">{formatMillis(record.upstream_ms)}</td>
+                    <td className="right figure muted col-when">{formatAge(now - record.at)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -386,10 +410,10 @@ export function GuardText({ record }: { record: RequestRecord }) {
   if (record.restored > 0) parts.push(`+${record.restored}`);
   if (record.trimmed > 0) parts.push(`-${record.trimmed}`);
   if (record.truncated > 0) parts.push("cut");
-  if (parts.length === 0) return <span className="mono muted">clean</span>;
-  const tone = record.truncated > 0 || record.trimmed > 0 ? "var(--warn)" : "var(--accent-text)";
+  if (parts.length === 0) return <span className="label muted">clean</span>;
+  const tone = record.truncated > 0 || record.trimmed > 0 ? "var(--warn)" : "var(--text)";
   return (
-    <span className="mono" style={{ color: tone }}>
+    <span className="figure" style={{ color: tone }}>
       {parts.join(" ")}
     </span>
   );

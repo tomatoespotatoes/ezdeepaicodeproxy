@@ -31,14 +31,8 @@ export function Pill({
 }
 
 export function LiveDot({ on, tone = "ok" }: { on: boolean; tone?: Tone }) {
-  const colour = on ? `var(--${tone === "ok" ? "ok" : tone})` : "var(--text-muted)";
-  return (
-    <i
-      className={on ? "dot dot-live" : "dot"}
-      style={{ background: colour, color: colour }}
-      aria-hidden="true"
-    />
-  );
+  if (!on) return <i className="dot dot-off" aria-hidden="true" />;
+  return <i className={`dot dot-live dot-${tone}`} aria-hidden="true" />;
 }
 
 export function Card({
@@ -267,7 +261,7 @@ export function Stat({
 }: {
   label: string;
   value: string;
-  note?: string;
+  note?: ReactNode;
   tone?: "warn";
 }) {
   return (

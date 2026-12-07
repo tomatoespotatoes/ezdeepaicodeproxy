@@ -256,6 +256,14 @@ fn conversation_key(headers: &HeaderMap, model: &str, messages: &[Message]) -> O
 }
 
 fn client_of(headers: &HeaderMap) -> Option<String> {
+    // The window labels its own calls, so Traffic says "chat" instead of a
+    // WebView2 user-agent paragraph. Outside clients keep their user-agent.
+    if let Some(value) = headers.get("x-client").and_then(|v| v.to_str().ok()) {
+        let value = value.trim();
+        if !value.is_empty() {
+            return Some(truncate(value, 120));
+        }
+    }
     headers
         .get("user-agent")
         .and_then(|v| v.to_str().ok())
@@ -322,8 +330,37 @@ pub async fn chat(
     uri: Uri,
     body: Bytes,
 ) -> Response {
-    if let Some(response) = gate(&state, &headers, &uri) {
-        return response;
+    chat_impl(state, peer, headers, uri, body, "/v1/chat/completions", true).await
+}
+
+/// The window's own door to the same handler.
+///
+/// The public v1 routes can be gated by a gateway token; the window is served
+/// by this same process and never holds that token, so `/api/chat` skips only
+/// the gate. Guard, key failover, Traffic and Sessions are unchanged.
+pub async fn ui_chat(
+    State(state): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    uri: Uri,
+    body: Bytes,
+) -> Response {
+    chat_impl(state, peer, headers, uri, body, "/chat", false).await
+}
+
+async fn chat_impl(
+    state: Arc<AppState>,
+    peer: SocketAddr,
+    headers: HeaderMap,
+    uri: Uri,
+    body: Bytes,
+    route: &'static str,
+    gated: bool,
+) -> Response {
+    if gated {
+        if let Some(response) = gate(&state, &headers, &uri) {
+            return response;
+        }
     }
     let mut request = match ChatRequest::parse(&body) {
         Ok(request) => request,
@@ -402,7 +439,7 @@ pub async fn chat(
         } => {
             let call = Call {
                 started,
-                route: "/v1/chat/completions",
+                route,
                 model: model.clone(),
                 conv_id,
                 plan: plan.clone(),

@@ -1,9 +1,19 @@
 /* Design tokens.
  *
- * One fixed appearance: an OLED-midnight control room. The palette is taken
- * from Linear's dark surface system — a near-black page (#08090a), panels one
- * step up, borders at 8% white, and one indigo accent. There is no theme,
- * accent, wallpaper or font picker; the product reads the same for everyone.
+ * One fixed appearance: an OLED control room in black and white, modelled on
+ * Linear's site. A near-black page (#08090a), panels one step up, borders at 8%
+ * white, white text and one white accent. There is no theme, accent, wallpaper
+ * or font picker; the product reads the same for everyone.
+ *
+ * Three faces, each with one job: Bricolage Grotesque for interface text,
+ * Open Sans for numbers and figures, Cascadia Mono for identifiers, routes,
+ * paths and code. Numbers are Open Sans so a column of digits reads as a
+ * measured value rather than as a code token.
+ *
+ * Because the chrome carries no hue, state is expressed by luminance, fill,
+ * outline and inversion: a success chip is filled, a warning is a dim outline,
+ * a failure is a bright white outline, and the destructive action inverts to
+ * white-on-black.
  *
  * Rhythm: 4px base. Body text is 13px on a 1.55 line height; page titles are
  * bold at 26px; card titles are the same family at normal weight. Controls are
@@ -35,6 +45,31 @@
     U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
+/* Open Sans, variable 300–800, self-hosted: numbers and tabular figures. */
+@font-face {
+  font-family: "Open Sans";
+  font-style: normal;
+  font-weight: 300 800;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url("/fonts/open-sans-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Open Sans";
+  font-style: normal;
+  font-weight: 300 800;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url("/fonts/open-sans-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 :root {
   color-scheme: dark;
 
@@ -51,6 +86,7 @@
   /* ---- type ---- */
   --font-ui: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
   --font-display: var(--font-ui);
+  --font-num: "Open Sans", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", ui-monospace, "Consolas", monospace;
   --fs-micro: 11px;
   --fs-label: 12.5px;
@@ -80,32 +116,42 @@
   --control-h: 32px;
   --card-pad: 18px;
 
-  /* ---- palette: OLED midnight ---- */
+  /* ---- palette: neutral surfaces, colour for meaning ----
+   * Surfaces stay near-black and neutral, the way Linear's app reads. Colour
+   * is spent only where it carries information: the accent marks the current
+   * place and the primary action, success / warning / failure tint their own
+   * chips, and the chat names each model's provider by its brand mark. A
+   * decorative hue that means nothing is still not allowed. */
   --bg: #08090a;
-  --panel: #0e0f11;
-  --panel-hi: #17181b;
-  --panel-2: #0b0c0e;
+  --panel: #0f1011;
+  --panel-hi: #17181a;
+  --panel-2: #0b0c0d;
   --text: #f7f8f8;
-  --text-dim: #b7bec8;
-  --text-muted: #8a8f98;
+  --text-dim: #c6c7c9;
+  --text-muted: #8e8f92;
   --border: color-mix(in oklab, #ffffff 8%, transparent);
   --border-hi: color-mix(in oklab, #ffffff 15%, transparent);
+
+  /* Semantic tints, chosen to sit on near-black without glowing: a calm
+   * green, a brass amber, a soft coral. Every state also has a shape or a
+   * label, so hue is never the only signal. */
   --ok: #4cc38a;
   --warn: #e0b341;
   --danger: #f07180;
-  --danger-ink: #1a0b0d;
-  --btn-bg: #e6e6e7;
+  --danger-ink: #1a0609;
+
+  --btn-bg: #e5e5e6;
   --btn-ink: #08090a;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px rgb(0 0 0 / 0.22);
   --shadow-pop: 0 18px 48px rgb(0 0 0 / 0.66), 0 0 0 1px rgb(255 255 255 / 0.06);
   --chart-grid: color-mix(in oklab, var(--text) 7%, transparent);
 
-  /* ---- accent: indigo, fixed ---- */
-  --accent: #5e6ad2;
-  --accent-ink: #08090f;
-  --accent-soft: color-mix(in oklab, var(--accent) 18%, transparent);
-  --accent-line: color-mix(in oklab, var(--accent) 42%, transparent);
-  --accent-text: #939df4;
+  /* ---- accent: Linear's indigo, fixed ---- */
+  --accent: #6e79d6;
+  --accent-ink: #0a0b10;
+  --accent-soft: color-mix(in oklab, var(--accent) 16%, transparent);
+  --accent-line: color-mix(in oklab, var(--accent) 44%, transparent);
+  --accent-text: #b3baf3;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -44,8 +44,19 @@ export function KeysPage({ rows, loading, totals, after }: Props) {
         title="Credentials"
         actions={
           <span className="label muted">
-            {rows ? `${rows.length} stored` : "loading"}
-            {totals ? ` · ${totals.conversations} transcripts` : ""}
+            {rows ? (
+              <>
+                <span className="figure">{rows.length}</span> stored
+              </>
+            ) : (
+              "loading"
+            )}
+            {totals ? (
+              <>
+                {" "}· <span className="figure">{totals.conversations}</span>{" "}
+                {totals.conversations === 1 ? "transcript" : "transcripts"}
+              </>
+            ) : null}
           </span>
         }
       >
@@ -102,7 +113,7 @@ export function KeysPage({ rows, loading, totals, after }: Props) {
                   </div>
                   <div className="stack-sm" style={{ gap: 3 }}>
                     <span className="caps">Theos balance</span>
-                    <span className="mono" style={{ fontSize: 18, color: "var(--accent-text)" }}>
+                    <span className="figure" style={{ fontSize: 18, color: "var(--text)" }}>
                       {formatBalance(key.balance)}
                     </span>
                   </div>
@@ -114,13 +125,18 @@ export function KeysPage({ rows, loading, totals, after }: Props) {
 
                 <div className="meta-row">
                   <span>
-                    {key.ok_count} ok · {key.fail_count} failed
+                    <span className="figure">{key.ok_count}</span> ok ·{" "}
+                    <span className="figure">{key.fail_count}</span> failed
                   </span>
-                  <span>checked {formatAge(now - (key.checked_at ?? now))}</span>
-                  <span>added {formatClock(key.added)}</span>
+                  <span>
+                    checked <span className="figure">{formatAge(now - (key.checked_at ?? now))}</span>
+                  </span>
+                  <span>
+                    added <span className="figure">{formatClock(key.added)}</span>
+                  </span>
                   {key.last_status ? (
                     <Pill tone={key.last_status === 200 ? "ok" : "warn"}>
-                      last {key.last_status}
+                      <span className="figure">last {key.last_status}</span>
                     </Pill>
                   ) : null}
                 </div>

@@ -149,7 +149,7 @@ export function SettingsPage({ status, push, after }: Props) {
                   <span>not required (local only)</span>
                 ),
               ],
-              ["Catalog TTL", <span className="mono">{settings.data?.config.catalog_ttl_secs ?? "—"} s</span>],
+              ["Catalog TTL", <span className="figure">{settings.data?.config.catalog_ttl_secs ?? "—"} s</span>],
             ]}
           />
           <p className="label muted" style={{ margin: 0 }}>
@@ -204,7 +204,8 @@ export function SettingsPage({ status, push, after }: Props) {
               Save
             </button>
             <span className="label muted">
-              config file: {formatInt(status?.caps.config_context)} / {formatInt(status?.caps.config_output)}
+              config file: <span className="figure">{formatInt(status?.caps.config_context)}</span> /{" "}
+              <span className="figure">{formatInt(status?.caps.config_output)}</span>
             </span>
           </div>
           <p className="label muted" style={{ margin: 0 }}>
@@ -217,11 +218,11 @@ export function SettingsPage({ status, push, after }: Props) {
           <KV
             rows={[
               ["Store", <span className="mono wrap">{settings.data?.config.data_dir ?? "—"}</span>],
-              ["Version", <span className="mono">{status?.version ?? "—"}</span>],
+              ["Version", <span className="figure">{status?.version ?? "—"}</span>],
               ["Lane", <span className="mono">{status?.origin ?? "—"}</span>],
               [
                 "Trimmed",
-                <span className="mono">
+                <span className="figure">
                   {formatInt(status?.stats.trimmed)} tokens · {formatInt(status?.stats.stored_messages)} stored messages
                 </span>,
               ],

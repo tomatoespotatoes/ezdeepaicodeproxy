@@ -146,12 +146,12 @@ export function ModelsPage({ rows, error, fetchedAt, loading, after }: Props) {
                   <td>
                     {row.free ? <Pill tone="ok">free</Pill> : <Pill tone="warn">theos</Pill>}
                   </td>
-                  <td className="right mono">
+                  <td className="right figure">
                     <span className="muted">{formatInt(row.claimed_context)}</span>
                     <span className="muted"> → </span>
                     <span style={{ color: "var(--text)" }}>{formatInt(row.delivered_context)}</span>
                   </td>
-                  <td className="right mono col-output">
+                  <td className="right figure col-output">
                     <span className="muted">{formatInt(row.claimed_output)}</span>
                     <span className="muted"> → </span>
                     <span style={{ color: "var(--text)" }}>{formatInt(row.delivered_output)}</span>
