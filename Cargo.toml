@@ -42,6 +42,8 @@ bytes = "1"
 async-stream = "0.3"
 tiktoken-rs = "0.12"
 sha2 = "0.11"
+# Unsealing the desktop app's DAS1-sealed account file (see keys.rs).
+aes-gcm = "0.10"
 hex = "0.4"
 once_cell = "1.21"
 eframe = { version = "0.31", default-features = false, features = ["glow", "default_fonts"], optional = true }

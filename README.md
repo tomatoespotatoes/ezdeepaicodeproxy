@@ -73,6 +73,15 @@ Requires Rust 1.85+, Node 20+, and mingw-w64 on `PATH` (`winget install BrechtSa
 
 Useful flags: `--config <path>`, `--port 6967` (default), `--model <id>` (repeatable; free ids only take effect), `--reset-models`, `--probe` (print the catalog), `--print-config`, `--headless`, `--service`.
 
+## How the desktop app talks upstream (and how this differs)
+
+Reverse-engineered from the installed DeepAI Code desktop build (Electron `app.asar`/`server.asar`, `src/deepai/*`):
+
+- **Same base shape as this proxy:** `https://api.deepai.org/deepai_code/...` with an `Api-Key` header (not Bearer), an `X-DeepAI-Code-Machine` header carrying `sha256(machine-id)` (SMBIOS UUID on Windows — exactly what this proxy derives), and a per-process `X-DeepAI-Code-Instance` id.
+- **Newer lane + check-in (desktop only):** the current app bills under lane `X-DeepAI-Code-Theos: 9`, performs a `/theos` check-in that returns a nonce + beacon (`v=`, `up=`, `pi=`, `focus=`), and tags model calls with a proof (`X-DeepAI-Code-Proof`) produced by a native helper (`t3-resource-monitor.exe --attest`, "lane 8" proof) over the check-in nonce and a hash of the request body. The bundle marks this app-only under DeepAI ToS §4 — that attestation is an anti-clone measure, and this project deliberately does **not** copy or run that helper.
+- **This proxy** uses the older API-key lane (`X-DeepAI-Code-Theos: 4`, configurable in `deeplane.toml`), which the server still accepts for key-authenticated catalog/chat calls — verified live against the current catalog (11 free models, chat completions and Anthropic messages both answering). If DeepAI ever retires that lane, free-model access from any non-desktop client ends with it; there is no proof to forge here, by design.
+- **Account store:** the desktop app seals its saved account (`secrets\deepai-account.bin`, `{apiKey, username, isPro, connect}`) as DAS1 — `DAS1 || iv[12] || tag[16] || ciphertext`, AES-256-GCM under `sha256("deepai-code saved secret v1")` (`secretSeal.ts`). That is the file the automatic key import reads (all user profiles, since the service runs as LocalSystem), verified via `/theos` before anything is stored. Newer DAS2 (Windows Credential Manager) seals are not readable from a SYSTEM service and are skipped.
+
 ## Security notes
 
 - Binds `127.0.0.1:6967` only. With no gateway token set, anything that can reach loopback can use it — set `gateway_token` in `deeplane.toml` or the `DEEPLANE_GATEWAY_TOKEN` service environment variable if that matters on your machine.

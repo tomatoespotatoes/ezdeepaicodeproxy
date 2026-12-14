@@ -6,8 +6,10 @@
 //! 1. `DEEPAI_API_KEY` in the environment
 //! 2. a keyring JSON file - the format the old Python proxy and `auth.py`
 //!    write (`{"keys":[{"label","api_key","username","is_pro"}]}`)
-//! 3. the DeepAI Code desktop app's own store, which is plain JSON
-//!    (`{"apiKey","username","isPro"}`)
+//! 3. the DeepAI Code desktop app's own store (`{"apiKey","username","isPro"}`),
+//!    plain JSON in old builds and DAS1-sealed in current ones (see
+//!    `unseal_das1`); looked for in every Windows user profile, because the
+//!    service runs as LocalSystem and its own profile has no desktop app
 //!
 //! Migration is one-way and idempotent: once the store has a key, nothing is
 //! re-imported, so a key deleted in the UI does not come back on next start.
@@ -244,6 +246,47 @@ async fn read_keyring(paths: &[PathBuf]) -> Result<Option<(PathBuf, Vec<KeyRecor
     Ok(None)
 }
 
+/// Unseal one DAS1 layer exactly as the desktop app's `secretSeal.ts` does:
+/// `DAS1 || iv[12] || tag[16] || ciphertext`, AES-256-GCM, key
+/// `sha256("deepai-code saved secret v1")`, no AAD. (DAS2 is the Windows
+/// Credential Manager variant and DAS3 the Linux service variant; neither
+/// is readable from a LocalSystem service, and the shipped account files
+/// checked so far are DAS1.) Returns the plaintext, or None when the bytes
+/// are not DAS1 or the tag does not verify.
+fn unseal_das1(bytes: &[u8]) -> Option<Vec<u8>> {
+    use aes_gcm::{Aes256Gcm, KeyInit, Nonce};
+    use aes_gcm::aead::{Aead, Payload};
+    use sha2::{Digest, Sha256};
+
+    if bytes.len() < 32 || &bytes[0..4] != b"DAS1" {
+        return None;
+    }
+    let key = Sha256::digest(b"deepai-code saved secret v1");
+    let cipher = Aes256Gcm::new(aes_gcm::Key::<Aes256Gcm>::from_slice(&key));
+    let nonce = Nonce::from_slice(&bytes[4..16]);
+    // aes-gcm wants tag appended to the ciphertext; on disk it sits between
+    // the IV and the body, so reassemble it in memory.
+    let mut ct_and_tag = Vec::with_capacity(bytes.len() - 16);
+    ct_and_tag.extend_from_slice(&bytes[32..]);
+    ct_and_tag.extend_from_slice(&bytes[16..32]);
+    cipher
+        .decrypt(nonce, Payload { msg: &ct_and_tag, aad: &[] })
+        .ok()
+}
+
+/// Parse an account file's bytes: plain JSON (old builds), or DAS1-sealed
+/// JSON (current builds), including a DAS1 layer wrapped around another.
+fn parse_account_bytes(bytes: &[u8]) -> Option<AppAccount> {
+    let mut current: Vec<u8> = bytes.to_vec();
+    for _ in 0..3 {
+        if let Ok(account) = serde_json::from_slice::<AppAccount>(&current) {
+            return Some(account);
+        }
+        current = unseal_das1(&current)?;
+    }
+    None
+}
+
 fn read_app_account(homes: &[PathBuf]) -> Option<(PathBuf, KeyRecord)> {
     for home in homes {
         for name in ["deepai-account.bin", "deepai-account.json"] {
@@ -251,9 +294,15 @@ fn read_app_account(homes: &[PathBuf]) -> Option<(PathBuf, KeyRecord)> {
             if !path.is_file() {
                 continue;
             }
-            let text = std::fs::read_to_string(&path).ok()?;
-            let account: AppAccount = serde_json::from_str(&text).ok()?;
-            let api_key = account.api_key?.trim().to_string();
+            let Ok(bytes) = std::fs::read(&path) else {
+                continue;
+            };
+            let Some(account) = parse_account_bytes(&bytes) else {
+                continue;
+            };
+            let Some(api_key) = account.api_key.map(|k| k.trim().to_string()) else {
+                continue;
+            };
             if api_key.is_empty() {
                 continue;
             }
@@ -291,6 +340,31 @@ pub fn is_readable(path: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_das1_sealed_account_file_unseals_to_the_same_json() {
+        // Vector produced with AES-256-GCM, key sha256("deepai-code saved
+        // secret v1"), iv = 00..0b, tag stored between iv and body — the
+        // desktop app's secretSeal.ts layout. Plaintext is a fake account.
+        let sealed = hex_bytes("44415331000102030405060708090a0b27eacd9f980274a77463e622521a4a8c1d632c538d84075066b60b2ecf2acb3c0cd5bd8d87160597e5faae4355f9c3c503b53db65ac1526cf820474d7ed2347e104e883886a761cdbe5af6f82e4d4d8e22");
+        let account = parse_account_bytes(&sealed).expect("DAS1 account parses");
+        assert_eq!(account.api_key.as_deref(), Some("sk-test-1234567890"));
+        assert_eq!(account.username.as_deref(), Some("tester"));
+        assert_eq!(account.is_pro, Some(false));
+
+        // Plain JSON (old builds) still parses, and junk does not panic.
+        let plain = parse_account_bytes(br#"{"apiKey":"sk-plain-12345678"}"#).unwrap();
+        assert_eq!(plain.api_key.as_deref(), Some("sk-plain-12345678"));
+        assert!(unseal_das1(b"DAS1 too short").is_none());
+        assert!(parse_account_bytes(b"not json at all").is_none());
+    }
+
+    fn hex_bytes(s: &str) -> Vec<u8> {
+        (0..s.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
+            .collect()
+    }
 
     #[test]
     fn the_exported_keyring_matches_the_legacy_shape() {
