@@ -330,6 +330,89 @@ pub async fn add_key(
     }
 }
 
+/// One-click (and on-open, automatic) setup: find a DeepAI key already on
+/// this machine — environment, legacy keyring, or the DeepAI Code desktop
+/// account in any user profile — verify it against the lane, and store it.
+/// Idempotent: with a key already stored it reports that and changes nothing,
+/// so the Keys page can call this every time it opens with an empty list.
+pub async fn import_local_keys(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    uri: Uri,
+) -> Response {
+    if let Some(response) = gate(&state, &headers, &uri) {
+        return response;
+    }
+    let existing = state.store.list_keys().await.unwrap_or_default();
+    if !existing.is_empty() {
+        let labels: Vec<String> = existing.iter().map(|k| k.label.clone()).collect();
+        return Json(json!({
+            "imported": 0,
+            "already": true,
+            "labels": labels,
+            "message": "a key is already stored",
+        }))
+        .into_response();
+    }
+
+    let candidates = crate::keys::find_local_keys().await;
+    if candidates.is_empty() {
+        return Json(json!({
+            "imported": 0,
+            "already": false,
+            "labels": [],
+            "message": "no DeepAI key found on this PC (checked environment, keyring files and DeepAI Code account stores in every user profile); paste your Api-Key and it stores itself",
+            "checked": crate::keys::checked_locations(),
+        }))
+        .into_response();
+    }
+
+    let mut imported: Vec<String> = Vec::new();
+    let mut rejected: Vec<String> = Vec::new();
+    for record in candidates {
+        // Verify before storing (same rule as the manual form): a found
+        // key the lane refuses is reported, never silently stored.
+        let (status, _) = state
+            .lane
+            .theos(&record.api_key)
+            .await
+            .unwrap_or((0, String::new()));
+        if status != 200 {
+            rejected.push(record.label.clone());
+            continue;
+        }
+        match state
+            .add_key(
+                Some(record.label.clone()),
+                record.api_key.clone(),
+                record.username.clone(),
+                record.is_pro,
+                record.priority,
+            )
+            .await
+        {
+            Ok((label, _)) => imported.push(label),
+            Err(err) => tracing::warn!(error = %err, label = %record.label, "local key import failed to store"),
+        }
+    }
+    state.telemetry.emit(
+        "key",
+        json!({"imported": imported.len(), "rejected": rejected.len(), "labels": imported}),
+    );
+    Json(json!({
+        "imported": imported.len(),
+        "already": false,
+        "labels": imported,
+        "rejected": rejected,
+        "message": if imported.is_empty() {
+            "found a local key, but the lane did not accept it".to_string()
+        } else {
+            format!("imported {} key(s) from this PC", imported.len())
+        },
+    }))
+    .into_response()
+}
+
 pub async fn delete_key(
     State(state): State<Arc<AppState>>,
     Path(label): Path<String>,
@@ -655,6 +738,18 @@ pub async fn set_model_pref(
     if let Some(response) = gate(&state, &headers, &uri) {
         return response;
     }
+    if body.enabled == Some(true) {
+        let catalog = state.catalog().await;
+        if let Some(card) = catalog.by_id(&body.id) {
+            if !card.is_free() {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({"error": format!("model '{}' is not free; this gateway only serves free models", body.id)})),
+                )
+                    .into_response();
+            }
+        }
+    }
     match state.set_model_pref(&body.id, body.enabled).await {
         Ok(()) => Json(json!({"ok": true, "id": body.id, "enabled": body.enabled})).into_response(),
         Err(err) => (
@@ -691,6 +786,13 @@ pub async fn set_tier(
                 .into_response()
         }
     };
+    if !free && body.enabled {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"error": "this gateway is free-only; paid (theos) models cannot be enabled"})),
+        )
+            .into_response();
+    }
     let catalog = state.catalog().await;
     match state.set_tier_prefs(&catalog, free, body.enabled).await {
         Ok(count) => Json(json!({

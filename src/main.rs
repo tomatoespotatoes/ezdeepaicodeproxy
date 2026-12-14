@@ -21,6 +21,9 @@ use deeplane::autostart;
 use deeplane::keys;
 use deeplane::lane::Lane;
 use deeplane::store::Store;
+
+#[cfg(windows)]
+mod service;
 #[cfg(feature = "egui-ui")]
 use deeplane::ui::{self, UiOptions};
 
@@ -55,6 +58,13 @@ struct Cli {
     #[arg(long)]
     headless: bool,
 
+    /// Run as a Windows service (started by the Service Control Manager;
+    /// install.ps1 registers the service with this flag). Implies headless:
+    /// logs go to a file next to the exe, stops happen on SCM Stop, and the
+    /// listener binds exactly the configured port (6967 by default).
+    #[arg(long)]
+    service: bool,
+
     /// Start hidden in the tray
     #[arg(long)]
     minimized: bool,
@@ -76,16 +86,33 @@ fn main() -> anyhow::Result<()> {
     allocate_console_if_needed();
     let cli = Cli::parse();
 
-    tracing::subscriber::set_global_default(
-        tracing_subscriber::FmtSubscriber::builder()
-            .with_env_filter(
-                tracing_subscriber::EnvFilter::try_from_default_env()
-                    .unwrap_or_else(|_| "deeplane=info,tower_http=warn".into()),
-            )
-            .with_target(false)
-            .finish(),
-    )
-    .ok();
+    // A real Windows service, not just a renamed exe: SCM starts us with
+    // `--service`, and we must answer its control handler (StartPending ->
+    // Running, Stop/Shutdown -> graceful exit) or SCM reports error 1053
+    // ("did not respond to the start or control request in a timely fashion").
+    #[cfg(windows)]
+    if cli.service {
+        return crate::service::start(cli);
+    }
+    #[cfg(not(windows))]
+    if cli.service {
+        return Err(anyhow::anyhow!("--service is Windows-only"));
+    }
+
+    run(cli, tokio_util::sync::CancellationToken::new())
+}
+
+fn run(cli: Cli, shutdown: tokio_util::sync::CancellationToken) -> anyhow::Result<()> {
+    if cli.service {
+        // Services start in System32; the shipped layout keeps its config,
+        // store and logs next to the exe, so work from there.
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(dir) = exe.parent() {
+                let _ = std::env::set_current_dir(dir);
+            }
+        }
+    }
+    init_tracing(cli.service);
 
     let (mut cfg, config_path, overrides) = Config::load(cli.config.as_deref())?;
     if let Some(port) = cli.port {
@@ -97,7 +124,7 @@ fn main() -> anyhow::Result<()> {
     if !cli.models.is_empty() {
         cfg.lane.pinned_models = Some(cli.models.clone());
     }
-    if cli.headless {
+    if cli.headless || cli.service {
         cfg.server.open_browser = false;
     }
 
@@ -228,10 +255,19 @@ fn main() -> anyhow::Result<()> {
     let _runtime_guard = runtime.enter();
     spawn_balance_refresh(state.clone());
 
-    if cli.headless {
-        println!("  headless; ctrl-c to stop");
-        runtime.block_on(async {
-            let _ = tokio::signal::ctrl_c().await;
+    if cli.headless || cli.service {
+        if cli.service {
+            println!("  service running; stop via the Service Control Manager");
+        } else {
+            println!("  headless; ctrl-c to stop");
+        }
+        runtime.block_on(async move {
+            tokio::select! {
+                _ = shutdown.cancelled() => {}
+                _ = async {
+                    let _ = tokio::signal::ctrl_c().await;
+                } => {}
+            }
         });
         runtime.block_on(state.server.stop());
         return Ok(());
@@ -264,10 +300,66 @@ fn main() -> anyhow::Result<()> {
     }
 }
 
+/// Tracing setup. Interactive runs log to the console; a Windows service has
+/// no console in Session 0, so its log goes to `logs\deeplane-service.log`
+/// next to the exe (created on demand, appended across restarts).
+fn init_tracing(service: bool) {
+    let filter = tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| "deeplane=info,tower_http=warn".into());
+    let builder = tracing_subscriber::FmtSubscriber::builder()
+        .with_env_filter(filter)
+        .with_target(false)
+        .with_ansi(false);
+    if service {
+        #[derive(Clone)]
+        struct LogFile(std::sync::Arc<std::sync::Mutex<std::fs::File>>);
+        impl std::io::Write for LogFile {
+            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                match self.0.lock() {
+                    Ok(mut file) => file.write(buf),
+                    Err(_) => Ok(0),
+                }
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                match self.0.lock() {
+                    Ok(mut file) => std::io::Write::flush(&mut *file),
+                    Err(_) => Ok(()),
+                }
+            }
+        }
+        let file = (|| -> Option<LogFile> {
+            let exe = std::env::current_exe().ok()?;
+            let dir = exe.parent()?.join("logs");
+            std::fs::create_dir_all(&dir).ok()?;
+            let path = dir.join("deeplane-service.log");
+            if std::fs::metadata(&path).map(|m| m.len() > 5_000_000).unwrap_or(false) {
+                let _ = std::fs::remove_file(&path);
+            }
+            let file = std::fs::OpenOptions::new().create(true).append(true).open(path).ok()?;
+            Some(LogFile(std::sync::Arc::new(std::sync::Mutex::new(file))))
+        })();
+        match file {
+            Some(file) => {
+                let _ = builder.with_writer(move || file.clone()).try_init();
+                return;
+            }
+            None => {
+                let _ = builder.with_writer(std::io::stderr).try_init();
+                return;
+            }
+        }
+    }
+    let _ = builder.try_init();
+}
+
 /// A GUI binary starts with no console. Only the flags that print get one, so
 /// a background launch stays silent and `deeplane --probe` still works.
 #[cfg(all(windows, not(debug_assertions)))]
 fn allocate_console_if_needed() {
+    // A service must never allocate a console in Session 0.
+    if std::env::args().any(|arg| arg == "--service") {
+        return;
+    }
     let wants = std::env::args().skip(1).any(|arg| {
         matches!(
             arg.as_str(),

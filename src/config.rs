@@ -68,7 +68,8 @@ pub struct LaneConfig {
     /// Host fingerprint the lane expects. `None` derives it from the machine.
     pub machine_id: Option<String>,
     /// `None` = expose every 0-Theos model detected from the live cards.
-    /// `Some(list)` = expose exactly these ids.
+    /// `Some(list)` = expose exactly these ids, intersected with the free
+    /// set: pinning a paid id never makes it usable in this fork.
     pub pinned_models: Option<Vec<String>>,
 }
 
@@ -115,11 +116,14 @@ pub struct StoreConfig {
     pub request_retention: u32,
 }
 
+/// Port this fork listens on. The service install binds exactly this.
+pub const DEFAULT_PORT: u16 = 6967;
+
 impl Default for ServerConfig {
     fn default() -> Self {
         Self {
             host: "127.0.0.1".into(),
-            port: 8788,
+            port: DEFAULT_PORT,
             open_browser: true,
             gateway_token: None,
             extra_tokens: Vec::new(),
@@ -185,6 +189,17 @@ impl Config {
             candidates.push(path.to_path_buf());
         }
         candidates.push(PathBuf::from("deeplane.toml"));
+        // Portable/service layout: the exe ships next to its config, but a
+        // Windows service starts with C:\Windows\System32 as its directory,
+        // so the working directory alone can never be trusted to find it.
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(dir) = exe.parent() {
+                let beside_exe = dir.join("deeplane.toml");
+                if !candidates.contains(&beside_exe) {
+                    candidates.push(beside_exe);
+                }
+            }
+        }
 
         let mut chosen = None;
         let mut cfg = Config::default();
@@ -241,7 +256,7 @@ impl Config {
                         _ => match v.parse::<u16>() {
                             Ok(p) => self.server.port = p,
                             Err(_) => {
-                                self.server.port = 8788;
+                                self.server.port = DEFAULT_PORT;
                             }
                         },
                     }
@@ -366,15 +381,11 @@ impl Config {
 
     /// Absolute path of the SQLite store, created on demand.
     pub fn store_path(&self) -> PathBuf {
-        std::env::current_dir()
-            .map(|cwd| cwd.join(&self.store.path))
-            .unwrap_or_else(|_| self.store.path.clone())
+        resolve_relative(&self.store.path)
     }
 
     pub fn static_dir(&self) -> PathBuf {
-        std::env::current_dir()
-            .map(|cwd| cwd.join(&self.server.static_dir))
-            .unwrap_or_else(|_| self.server.static_dir.clone())
+        resolve_relative(&self.server.static_dir)
     }
 
     pub fn base_url(&self) -> String {
@@ -438,6 +449,28 @@ fn machine_id() -> Option<String> {
     None
 }
 
+/// Resolve a relative path against the working directory during development
+/// (where `deeplane.toml` / `data/` live together), and against the exe
+/// directory for the shipped service layout (where the service's working
+/// directory is System32 and would silently scatter state there).
+fn resolve_relative(path: &Path) -> PathBuf {
+    if path.is_absolute() {
+        return path.to_path_buf();
+    }
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    if cwd.join("deeplane.toml").is_file() {
+        return cwd.join(path);
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            if dir.join("deeplane.toml").is_file() {
+                return dir.join(path);
+            }
+        }
+    }
+    cwd.join(path)
+}
+
 fn command_stdout(program: &str, args: &[&str]) -> Option<String> {
     let mut cmd = std::process::Command::new(program);
     cmd.args(args);
@@ -483,6 +516,8 @@ mod tests {
         assert_eq!(cfg.guard.output_cap, 8_192);
         assert!(cfg.guard.context_cap < MEASURED_PROMPT_KNEE);
         assert_eq!(cfg.lane.lane_version, "4");
+        assert_eq!(cfg.server.port, DEFAULT_PORT);
+        assert_eq!(cfg.server.port, 6967);
         assert!(cfg.server.gateway_token.is_none());
     }
 

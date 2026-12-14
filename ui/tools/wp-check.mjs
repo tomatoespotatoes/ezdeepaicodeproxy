@@ -8,7 +8,7 @@ for (const [name, appearance] of [
   const p = await b.newPage();
   await p.setViewport({ width: 1440, height: 900 });
   await p.evaluateOnNewDocument((a) => localStorage.setItem("deepai-proxy.appearance", JSON.stringify(a)), appearance);
-  await p.goto("http://127.0.0.1:8788/", { waitUntil: "networkidle2" });
+  await p.goto("http://127.0.0.1:6967/", { waitUntil: "networkidle2" });
   await p.waitForSelector(".app");
   // sample a background patch between cards
   const data = await p.evaluate(() => {

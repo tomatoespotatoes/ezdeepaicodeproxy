@@ -252,6 +252,10 @@ export const api = {
     post<{ ok: boolean; changed: number }>("/api/models/tier", { tier, enabled }),
   addKey: (label: string, api_key: string) =>
     post<{ label: string; status: number; balance: string | null }>("/api/keys", { label, api_key }),
+  importLocalKeys: () =>
+    post<{ imported: number; already: boolean; labels: string[]; message?: string }>(
+      "/api/keys/import-local",
+    ),
   deleteKey: (label: string) => del<{ ok: boolean }>(`/api/keys/${encodeURIComponent(label)}`),
   verifyKey: (label: string) =>
     post<{ state: string; balance: string | null; detail: string }>(

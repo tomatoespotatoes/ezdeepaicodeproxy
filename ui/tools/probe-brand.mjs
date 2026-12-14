@@ -5,7 +5,7 @@ await p.setViewport({ width: 1440, height: 900 });
 await p.evaluateOnNewDocument(() => {
   localStorage.setItem("deepai-proxy.appearance", JSON.stringify({ theme: "midnight", accent: "blue", wallpaper: "theme", type: "default", motion: true }));
 });
-await p.goto("http://127.0.0.1:8788/", { waitUntil: "networkidle2" });
+await p.goto("http://127.0.0.1:6967/", { waitUntil: "networkidle2" });
 await p.waitForSelector(".app");
 const info = await p.evaluate(() => {
   const imgs = [...document.querySelectorAll(".brand-mark img")];

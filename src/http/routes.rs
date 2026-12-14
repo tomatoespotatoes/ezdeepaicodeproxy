@@ -797,6 +797,35 @@ pub async fn passthrough(
         return response;
     }
     let path = uri.path().to_string();
+    // The native passthrough must not become a back door around the free-only
+    // rule: a chat completion naming a paid (or, when the catalog is loaded,
+    // unknown) model is refused before anything is forwarded upstream.
+    if path.ends_with("chat/completions") && !body.is_empty() {
+        if let Ok(value) = serde_json::from_slice::<Value>(&body) {
+            if let Some(model) = value.get("model").and_then(Value::as_str) {
+                let catalog = state.catalog().await;
+                if !catalog.cards.is_empty() {
+                    let usable = catalog
+                        .by_id(model.trim())
+                        .map(|card| card.is_free())
+                        .unwrap_or(false);
+                    if !usable {
+                        return (
+                            StatusCode::FORBIDDEN,
+                            Json(json!({
+                                "error": {
+                                    "message": format!("model '{model}' is not a free model served by this gateway"),
+                                    "type": "invalid_request_error",
+                                    "code": "model_not_free",
+                                }
+                            })),
+                        )
+                            .into_response();
+                    }
+                }
+            }
+        }
+    }
     let key = state.first_key().await;
     let payload = if body.is_empty() {
         None
@@ -864,16 +893,17 @@ mod tests {
     }
 
     #[test]
-    fn a_premier_model_is_not_served_unless_enabled() {
+    fn a_premier_model_is_never_served_in_this_fork() {
         let cfg = Config::default();
         let catalog = catalog();
         let prefs = crate::prefs::ModelPrefs::default();
         assert!(!catalog.served("minimax-m3", &cfg, &prefs));
         assert!(catalog.served("glm-5.3-flash", &cfg, &prefs));
 
+        // Even an explicit stored preference to enable it changes nothing.
         let mut enabled = crate::prefs::ModelPrefs::default();
         enabled.set("minimax-m3", true);
-        assert!(catalog.served("minimax-m3", &cfg, &enabled));
+        assert!(!catalog.served("minimax-m3", &cfg, &enabled));
         assert_eq!(catalog.first_served(&cfg, &enabled).as_deref(), Some("glm-5.3-flash"));
     }
 

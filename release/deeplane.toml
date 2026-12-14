@@ -1,0 +1,29 @@
+# EzDeepAI Code Proxy — shipped configuration.
+# install.ps1 copies this next to the exe in the install directory (once;
+# reinstalls keep your edited copy and your data\deeplane.sqlite3).
+#
+# Relative paths resolve next to the exe, so the service can live anywhere.
+
+[server]
+host = "127.0.0.1"
+port = 6967
+open_browser = false
+# Optional: set gateway_token here, or DEEPLANE_GATEWAY_TOKEN in the service
+# environment. Unset (the default) = any local process may use the port.
+trust_loopback = true
+
+[guard]
+context_cap = 40000
+output_cap = 8192
+memory_turns = 600
+memory_sessions = 64
+estimator = "bpe"
+calibrate = true
+
+[store]
+path = "data/deeplane.sqlite3"
+request_retention = 5000
+
+[lane]
+origin = "https://api.deepai.org"
+lane_version = "4"

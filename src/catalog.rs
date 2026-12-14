@@ -101,20 +101,23 @@ impl Catalog {
 
     /// Is this id served right now?
     ///
-    /// Tier decides the default (free on, Theos off) and the operator's stored
-    /// preference decides everything else, so enabling a paid model is a
-    /// deliberate act rather than a side effect of pinning a list.
+    /// This fork is free-only, unconditionally: a non-free (Theos/premier)
+    /// card is never served, whatever a stored preference or a pinned list
+    /// says. Pinning and preferences can only narrow the free set further
+    /// (hide a free model); they can never widen it to a paid one.
     pub fn served(&self, id: &str, cfg: &Config, prefs: &ModelPrefs) -> bool {
         let Some(card) = self.by_id(id) else {
             return false;
         };
+        if !card.is_free() {
+            return false;
+        }
         if let Some(pinned) = &cfg.lane.pinned_models {
             if !pinned.iter().any(|m| m == id) {
                 return false;
             }
         }
-        let default_enabled = card.is_free() || cfg.lane.pinned_models.is_some();
-        prefs.is_enabled(id, default_enabled)
+        prefs.is_enabled(id, true)
     }
 
     /// Tier-only view, kept for callers with no preferences to consult.
@@ -136,11 +139,17 @@ impl Catalog {
     }
 
     /// The id to use when a client asks for something it cannot have.
+    /// Always a free model: a pinned paid id is skipped, never substituted in.
     pub fn first_allowed(&self, cfg: &Config) -> Option<String> {
-        match &cfg.lane.pinned_models {
-            Some(pinned) => pinned.first().cloned(),
-            None => self.free().first().map(|c| c.id.clone()),
+        if let Some(pinned) = &cfg.lane.pinned_models {
+            if let Some(id) = pinned
+                .iter()
+                .find(|id| self.by_id(id).map(ModelCard::is_free).unwrap_or(false))
+            {
+                return Some(id.clone());
+            }
         }
+        self.free().first().map(|c| c.id.clone())
     }
 
     pub fn visible(&self, cfg: &Config) -> Vec<&ModelCard> {
@@ -321,7 +330,7 @@ mod tests {
     }
 
     #[test]
-    fn pinned_models_win_over_the_free_detection() {
+    fn pinned_models_can_narrow_but_never_widen_past_free() {
         let mut cfg = Config::default();
         let mut catalog = Catalog::default();
         let mut paid = card("paid-one");
@@ -330,10 +339,35 @@ mod tests {
         assert!(catalog.allowed("free-one", &cfg));
         assert!(!catalog.allowed("paid-one", &cfg));
 
+        // Pinning a paid model must not make it usable in this fork.
         cfg.lane.pinned_models = Some(vec!["paid-one".into()]);
-        assert!(catalog.allowed("paid-one", &cfg));
+        assert!(!catalog.allowed("paid-one", &cfg));
         assert!(!catalog.allowed("free-one", &cfg));
-        assert_eq!(catalog.first_allowed(&cfg).as_deref(), Some("paid-one"));
+        assert_eq!(catalog.first_allowed(&cfg).as_deref(), Some("free-one"));
+
+        // Pinning a free model serves exactly that free model.
+        cfg.lane.pinned_models = Some(vec!["free-one".into(), "paid-one".into()]);
+        assert!(catalog.allowed("free-one", &cfg));
+        assert!(!catalog.allowed("paid-one", &cfg));
+        assert_eq!(catalog.first_allowed(&cfg).as_deref(), Some("free-one"));
+    }
+
+    #[test]
+    fn a_stored_preference_cannot_enable_a_paid_model() {
+        let cfg = Config::default();
+        let mut catalog = Catalog::default();
+        let mut paid = card("paid-one");
+        paid.theos_per_request = Some(Value::String("2".into()));
+        paid.premier = true;
+        catalog.cards = vec![card("free-one"), paid];
+        let mut prefs = ModelPrefs::default();
+        prefs.set("paid-one", true);
+        assert!(!catalog.served("paid-one", &cfg, &prefs));
+        assert!(catalog.served("free-one", &cfg, &prefs));
+        assert_eq!(
+            catalog.visible_with(&cfg, &prefs).iter().map(|c| c.id.as_str()).collect::<Vec<_>>(),
+            vec!["free-one"]
+        );
     }
 
     #[test]

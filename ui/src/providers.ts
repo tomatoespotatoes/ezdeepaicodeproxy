@@ -39,7 +39,7 @@ const PROVIDERS: Record<string, Provider> = {
     label: "OpenAI",
     file: "/providers/openai.svg",
     mono: true,
-    tint: "#f7f8f8",
+    tint: "#14171c",
   },
   google: {
     key: "google",
@@ -88,14 +88,14 @@ const PROVIDERS: Record<string, Provider> = {
     label: "xAI",
     file: "/providers/xai.svg",
     mono: true,
-    tint: "#f7f8f8",
+    tint: "#14171c",
   },
   moonshot: {
     key: "moonshot",
     label: "Moonshot",
     file: "/providers/moonshot.svg",
     mono: true,
-    tint: "#f7f8f8",
+    tint: "#14171c",
   },
   mistral: {
     key: "mistral",
@@ -111,12 +111,12 @@ const PROVIDERS: Record<string, Provider> = {
     mono: false,
     tint: "#0866ff",
   },
-  // Muse Ember is a Meta model; this is LobeHub's dark-canvas PNG mark, which
-  // reads better at 18px than the multi-colour SVG on a near-black surface.
+  // Muse Ember is a Meta model; the colour SVG reads correctly on the
+  // light surfaces used here.
   metaEmber: {
     key: "metaEmber",
     label: "Meta",
-    file: "/providers/meta-dark.png",
+    file: "/providers/meta-color.svg",
     mono: false,
     tint: "#0866ff",
   },

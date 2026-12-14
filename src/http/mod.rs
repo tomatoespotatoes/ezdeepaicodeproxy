@@ -85,6 +85,18 @@ impl AppState {
     }
 
     pub async fn set_model_pref(&self, id: &str, enabled: Option<bool>) -> Result<()> {
+        // Free-only is not a UI suggestion: enabling a known paid model is
+        // refused here so no caller (UI, script, stale client) can widen it.
+        if enabled == Some(true) {
+            let catalog = self.catalog.read().await;
+            if let Some(card) = catalog.by_id(id) {
+                if !card.is_free() {
+                    return Err(crate::Error::Config(format!(
+                        "model '{id}' is not free; this gateway only serves free models"
+                    )));
+                }
+            }
+        }
         let mut prefs = self.prefs.write().await;
         match enabled {
             Some(enabled) => prefs.set(id, enabled),
@@ -98,7 +110,14 @@ impl AppState {
     }
 
     /// Apply a choice to every model of a tier at once.
+    ///
+    /// Enabling the paid tier is a no-op by design in this fork (it records
+    /// explicit disables only when asked to disable); free models are the
+    /// only ones that can be switched on.
     pub async fn set_tier_prefs(&self, catalog: &Catalog, free: bool, enabled: bool) -> Result<usize> {
+        if !free && enabled {
+            return Ok(0);
+        }
         let mut prefs = self.prefs.write().await;
         let mut changed = 0;
         for card in &catalog.cards {
@@ -634,6 +653,7 @@ pub fn router(state: Arc<AppState>) -> axum::Router {
             get(admin::conversation).delete(admin::delete_conversation),
         )
         .route("/api/keys", get(admin::keys).post(admin::add_key))
+        .route("/api/keys/import-local", post(admin::import_local_keys))
         .route("/api/keys/{label}", delete(admin::delete_key))
         .route("/api/keys/{label}/verify", post(admin::verify_key))
         .route("/api/models", get(admin::models))

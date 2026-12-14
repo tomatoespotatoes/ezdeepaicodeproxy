@@ -10,7 +10,7 @@
 
 import puppeteer from "puppeteer";
 
-const url = process.argv[2] ?? "http://127.0.0.1:8788/";
+const url = process.argv[2] ?? "http://127.0.0.1:6967/";
 const browser = await puppeteer.launch({ headless: true, args: ["--no-sandbox", "--disable-gpu"] });
 const page = await browser.newPage();
 await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });

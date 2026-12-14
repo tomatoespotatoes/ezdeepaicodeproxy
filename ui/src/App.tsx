@@ -177,7 +177,7 @@ export function App() {
         <div className="brand">
           <BrandMark />
           <div>
-            <div className="brand-name">DeepAI-Proxy</div>
+            <div className="brand-name">EzDeepAI Proxy</div>
             <div className="brand-version">v{data?.version ?? "0.1.0"}</div>
           </div>
         </div>

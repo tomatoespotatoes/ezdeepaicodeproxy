@@ -3,7 +3,7 @@ import puppeteer from "puppeteer";
 const b = await puppeteer.launch({ headless: true, args: ["--no-sandbox", "--disable-gpu"] });
 const p = await b.newPage();
 await p.setViewport({ width: 1440, height: 900 });
-await p.goto(process.argv[2] ?? "http://127.0.0.1:8788/", { waitUntil: "networkidle2" });
+await p.goto(process.argv[2] ?? "http://127.0.0.1:6967/", { waitUntil: "networkidle2" });
 await p.waitForSelector(".app");
 const tabs = await p.$$eval(".nav-item", (n) => n.map((x) => (x.textContent ?? "").trim()));
 const out = {};

@@ -5,7 +5,7 @@ await p.setViewport({ width: 1440, height: 900, deviceScaleFactor: 4 });
 await p.evaluateOnNewDocument(() => {
   localStorage.setItem("deepai-proxy.appearance", JSON.stringify({ theme: "daylight", accent: "blue", density: "comfortable", motion: true }));
 });
-await p.goto("http://127.0.0.1:8788/", { waitUntil: "networkidle2" });
+await p.goto("http://127.0.0.1:6967/", { waitUntil: "networkidle2" });
 await p.waitForSelector(".app");
 await new Promise((r) => setTimeout(r, 900));
 await p.screenshot({ path: "shots/zoom-chip-light.png", clip: { x: 1230, y: 20, width: 140, height: 50 } });

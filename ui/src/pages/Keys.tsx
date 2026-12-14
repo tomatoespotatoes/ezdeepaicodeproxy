@@ -5,7 +5,7 @@
  * "accepted by the lane", not "written to the database".
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type KeyRecord, type Stats } from "../api";
 import { Card, Dialog, Empty, Field, LiveDot, Pill, Skeleton } from "../components";
 import { formatAge, formatBalance, formatClock, stateTone } from "../format";
@@ -21,6 +21,7 @@ export function KeysPage({ rows, loading, totals, after }: Props) {
   const [label, setLabel] = useState("");
   const [secret, setSecret] = useState("");
   const [pendingDelete, setPendingDelete] = useState<KeyRecord | null>(null);
+  const [importing, setImporting] = useState(false);
   const now = Date.now() / 1000;
 
   const add = () => {
@@ -31,12 +32,65 @@ export function KeysPage({ rows, loading, totals, after }: Props) {
       }, "error");
       return;
     }
-    const name = label.trim() || "default";
+    const name = label.trim() || "work";
     void after(`Key '${name}' verified and stored`, () => api.addKey(name, trimmed)).then(() => {
       setSecret("");
       setLabel("");
     });
   };
+
+  // Opening this page with nothing stored tries the fully automatic path
+  // first: import a DeepAI key already on this PC (verified by the lane
+  // before it is stored). Silent when there is nothing to import — the
+  // paste box below is the fallback, and it submits itself (see below).
+  const autoTried = useRef(false);
+  useEffect(() => {
+    if (autoTried.current || !rows || rows.length > 0) return;
+    autoTried.current = true;
+    void (async () => {
+      try {
+        const result = await api.importLocalKeys();
+        if (result.imported > 0) {
+          await after(
+            `Imported your DeepAI key from this PC (${result.labels.join(", ")}) — you're ready`,
+            async () => {},
+          );
+        }
+      } catch {
+        // Offline gateway etc: the page already says so elsewhere.
+      }
+    })();
+  }, [rows, after]);
+
+  const importFromPc = () => {
+    if (importing) return;
+    setImporting(true);
+    void after("Imported your DeepAI key from this PC", async () => {
+      const result = await api.importLocalKeys();
+      if (result.imported === 0) {
+        throw new Error(
+          result.message ?? "No local DeepAI key found on this PC — paste your Api-Key instead.",
+        );
+      }
+      return result;
+    }).finally(() => setImporting(false));
+  };
+
+  // Paste-and-done: once a plausible key is in the box, verify+store it
+  // without another click. The button still works for shorter/manual keys;
+  // a failed attempt is remembered so a rejected paste does not loop.
+  const autoSubmitted = useRef("");
+  useEffect(() => {
+    const trimmed = secret.trim();
+    if (trimmed.length < 20 || trimmed === autoSubmitted.current) return;
+    const timer = window.setTimeout(() => {
+      autoSubmitted.current = trimmed;
+      add();
+    }, 700);
+    return () => window.clearTimeout(timer);
+    // `add` reads the current field state; re-running on secret is the point.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [secret]);
 
   return (
     <>
@@ -153,6 +207,17 @@ export function KeysPage({ rows, loading, totals, after }: Props) {
       </Card>
 
       <Card title="Add a key">
+        {rows && rows.length === 0 ? (
+          <div className="row" style={{ marginBottom: 12 }}>
+            <button className="btn btn-primary" onClick={importFromPc} disabled={importing}>
+              {importing ? "Importing…" : "Import my DeepAI key from this PC"}
+            </button>
+            <span className="label muted">
+              Searches this PC automatically (also tried when this page opens). No paste needed if
+              it finds one.
+            </span>
+          </div>
+        ) : null}
         <div className="field-row">
           <Field label="Label" value={label} onChange={setLabel} placeholder="work" width={170} />
           <Field
@@ -169,8 +234,10 @@ export function KeysPage({ rows, loading, totals, after }: Props) {
           </button>
         </div>
         <p className="label muted" style={{ margin: 0 }}>
-          Checked by a GET to <span className="mono">/theos</span> before it is stored. The secret
-          goes into the local SQLite file and is never echoed back; this page only shows a mask.
+          Paste the Api-Key and it verifies and stores itself — no button press needed (the button
+          is still there if you prefer). Checked by a GET to <span className="mono">/theos</span>{" "}
+          before it is stored. The secret goes into the local SQLite file and is never echoed back;
+          this page only shows a mask.
         </p>
       </Card>
 

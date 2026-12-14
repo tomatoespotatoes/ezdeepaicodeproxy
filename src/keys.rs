@@ -51,16 +51,42 @@ struct AppAccount {
 }
 
 /// Directories the desktop app may keep its account in.
+///
+/// The shipped service runs as LocalSystem, whose `USERPROFILE` is the
+/// systemprofile directory — never the interactive user's home. So in
+/// addition to the environment-based homes, every profile under
+/// `<SystemDrive>\Users` that has a DeepAI Code folder is checked. That is
+/// what makes "import my existing DeepAI sign-in" work with no window open.
 fn app_homes() -> Vec<PathBuf> {
-    let mut homes = Vec::new();
+    let mut homes: Vec<PathBuf> = Vec::new();
+    let mut push_unique = |path: PathBuf| {
+        if !homes.contains(&path) {
+            homes.push(path);
+        }
+    };
     if let Ok(home) = std::env::var("DEEPAI_CODE_HOME") {
-        homes.push(PathBuf::from(home));
+        push_unique(PathBuf::from(home));
     }
     if let Ok(profile) = std::env::var("USERPROFILE") {
-        homes.push(PathBuf::from(profile).join(".deepai-code"));
+        push_unique(PathBuf::from(profile).join(".deepai-code"));
     }
     if let Ok(appdata) = std::env::var("APPDATA") {
-        homes.push(PathBuf::from(appdata).join("deepai-code-v2"));
+        push_unique(PathBuf::from(appdata).join("deepai-code-v2"));
+    }
+    let drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
+    if let Ok(entries) = std::fs::read_dir(PathBuf::from(format!(r"{drive}\Users"))) {
+        let mut profiles: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+        profiles.sort();
+        for profile in profiles {
+            let code_home = profile.join(".deepai-code");
+            if code_home.is_dir() {
+                push_unique(code_home);
+            }
+            let roaming = profile.join("AppData").join("Roaming").join("deepai-code-v2");
+            if roaming.is_dir() {
+                push_unique(roaming);
+            }
+        }
     }
     homes
 }
@@ -79,10 +105,79 @@ fn keyring_candidates() -> Vec<PathBuf> {
     out
 }
 
+/// Every key discoverable on this machine without asking the operator:
+/// `DEEPAI_API_KEY`, legacy keyring files, then the DeepAI Code desktop
+/// app's stored account (plain-JSON builds) in any user profile.
+///
+/// Used both at boot (`bootstrap`, empty store only) and by
+/// `POST /api/keys/import-local`, which the Keys page calls automatically
+/// when opened with no key stored — so the common case is "open the page,
+/// the key is already there", not "paste and click".
+pub async fn find_local_keys() -> Vec<KeyRecord> {
+    let mut found: Vec<KeyRecord> = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    let mut take = |record: KeyRecord, found: &mut Vec<KeyRecord>| {
+        if !record.api_key.is_empty() && !seen.contains(&record.api_key) {
+            seen.push(record.api_key.clone());
+            found.push(record);
+        }
+    };
+
+    if let Ok(api_key) = std::env::var("DEEPAI_API_KEY") {
+        let api_key = api_key.trim().to_string();
+        if !api_key.is_empty() {
+            let mut record = KeyRecord::new("env", api_key);
+            record.username = None;
+            take(record, &mut found);
+            return found;
+        }
+    }
+
+    if let Ok(Some((_, imported))) = read_keyring(&keyring_candidates()).await {
+        for record in imported {
+            take(record, &mut found);
+        }
+        if !found.is_empty() {
+            return found;
+        }
+    }
+
+    if let Some((_, record)) = read_app_account(&app_homes()) {
+        take(record, &mut found);
+    }
+
+    found
+}
+
+/// Human-readable list of where a local import looked — shown when the
+/// automatic import finds nothing, so "no key" is a diagnosis, not a shrug.
+pub fn checked_locations() -> Vec<String> {
+    let mut places: Vec<String> = vec!["DEEPAI_API_KEY (environment)".into()];
+    places.extend(
+        keyring_candidates()
+            .iter()
+            .map(|p| p.display().to_string())
+            .collect::<Vec<_>>(),
+    );
+    places.extend(
+        app_homes()
+            .iter()
+            .flat_map(|home| {
+                [
+                    home.join("userdata").join("secrets").join("deepai-account.bin"),
+                    home.join("userdata").join("secrets").join("deepai-account.json"),
+                ]
+            })
+            .map(|p| p.display().to_string())
+            .collect::<Vec<_>>(),
+    );
+    places
+}
+
 /// Import whatever exists when the store is empty.
 ///
 /// Returns human-readable notes for the startup banner.
-pub async fn bootstrap(cfg: &Config, store: &Store) -> Result<Vec<String>> {
+pub async fn bootstrap(_cfg: &Config, store: &Store) -> Result<Vec<String>> {
     let existing = store.list_keys().await?;
     if !existing.is_empty() {
         return Ok(vec![format!(
@@ -91,47 +186,21 @@ pub async fn bootstrap(cfg: &Config, store: &Store) -> Result<Vec<String>> {
         )]);
     }
 
-    let mut notes = Vec::new();
-
-    if let Ok(api_key) = std::env::var("DEEPAI_API_KEY") {
-        let api_key = api_key.trim().to_string();
-        if !api_key.is_empty() {
-            let mut record = KeyRecord::new("env", api_key);
-            record.username = None;
+    let found = find_local_keys().await;
+    if !found.is_empty() {
+        let count = found.len();
+        for record in found {
             store.upsert_key(record).await?;
-            notes.push("imported 1 key from DEEPAI_API_KEY".to_string());
-            return Ok(notes);
         }
+        return Ok(vec![format!(
+            "imported {count} key(s) found on this machine (environment / keyring / DeepAI Code account)"
+        )]);
     }
 
-    if let Some((path, imported)) = read_keyring(&keyring_candidates()).await? {
-        notes.push(format!(
-            "imported {} key(s) from {}",
-            imported.len(),
-            path.display()
-        ));
-        return Ok(notes);
-    }
-
-    if let Some((path, record)) = read_app_account(&app_homes()) {
-        store.upsert_key(record).await?;
-        notes.push(format!(
-            "imported the desktop app's stored account from {}",
-            path.display()
-        ));
-        return Ok(notes);
-    }
-
-    notes.push(format!(
+    Ok(vec![format!(
         "no key found; add one in the control room or set DEEPAI_API_KEY (looked for: {})",
-        keyring_candidates()
-            .iter()
-            .map(|p| p.display().to_string())
-            .collect::<Vec<_>>()
-            .join(", ")
-    ));
-    let _ = cfg;
-    Ok(notes)
+        checked_locations().join(", ")
+    )])
 }
 
 async fn read_keyring(paths: &[PathBuf]) -> Result<Option<(PathBuf, Vec<KeyRecord>)>> {

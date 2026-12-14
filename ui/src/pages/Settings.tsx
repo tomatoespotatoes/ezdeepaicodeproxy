@@ -181,12 +181,12 @@ export function SettingsPage({ status, push, after }: Props) {
                 });
               }}
             />
-            Start DeepAI-Proxy with Windows
+            Start EzDeepAI Proxy with Windows
           </label>
           <p className="label muted" style={{ margin: 0 }}>
             {isDesktop
               ? "Starts hidden in the tray at sign-in. Closing the window hides it; the gateway keeps serving. Reopen it from the tray icon, or quit for real from there."
-              : "Open the desktop app to change startup behaviour; a browser tab cannot."}
+              : "This build runs as the EzDeepAICodeProxy Windows service, so it already starts with Windows and keeps serving with no window open. Manage it with services.msc, `Restart-Service EzDeepAICodeProxy`, or release\\uninstall.ps1."}
           </p>
         </Card>
       </div>
@@ -258,7 +258,7 @@ export function SettingsPage({ status, push, after }: Props) {
                 });
               }}
             >
-              Quit DeepAI-Proxy
+              Quit EzDeepAI Proxy
             </button>
           </div>
         </Card>

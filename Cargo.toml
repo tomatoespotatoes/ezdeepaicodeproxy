@@ -1,9 +1,9 @@
 [package]
 name = "deeplane"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.85"
-description = "Honest gateway and control room for the DeepAI Code lane"
+description = "EzDeepAI Code Proxy: free-only local gateway for the DeepAI Code lane, runnable as a Windows service"
 default-run = "deeplane"
 
 [features]
@@ -50,6 +50,11 @@ tray-icon = { version = "0.28", optional = true }
 muda = { version = "0.22", optional = true }
 image = { version = "0.25", default-features = false, features = ["png"], optional = true }
 rust-embed = "8"
+
+# Real Windows-service plumbing for `deeplane --service` (see src/service.rs):
+# SCM registration, StartPending/Running reporting, Stop handling.
+[target.'cfg(windows)'.dependencies]
+windows-service = "0.8"
 
 [dev-dependencies]
 tempfile = "3"

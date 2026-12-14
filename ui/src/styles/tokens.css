@@ -1,19 +1,18 @@
 /* Design tokens.
  *
- * One fixed appearance: an OLED control room in black and white, modelled on
- * Linear's site. A near-black page (#08090a), panels one step up, borders at 8%
- * white, white text and one white accent. There is no theme, accent, wallpaper
- * or font picker; the product reads the same for everyone.
+ * One fixed appearance: a light control room. A soft grey page (#f5f6f8),
+ * white panels one step up, borders as a wash of ink, near-black text and
+ * one indigo accent. There is no theme, accent, wallpaper or font picker;
+ * the product reads the same for everyone.
  *
  * Three faces, each with one job: Bricolage Grotesque for interface text,
  * Open Sans for numbers and figures, Cascadia Mono for identifiers, routes,
  * paths and code. Numbers are Open Sans so a column of digits reads as a
  * measured value rather than as a code token.
  *
- * Because the chrome carries no hue, state is expressed by luminance, fill,
- * outline and inversion: a success chip is filled, a warning is a dim outline,
- * a failure is a bright white outline, and the destructive action inverts to
- * white-on-black.
+ * State is expressed by tint, fill and label together: a success chip is a
+ * green wash, a warning an amber wash, a failure a red wash, and the
+ * destructive action inverts.
  *
  * Rhythm: 4px base. Body text is 13px on a 1.55 line height; page titles are
  * bold at 26px; card titles are the same family at normal weight. Controls are
@@ -71,7 +70,7 @@
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
   /* ---- space ---- */
   --s1: 4px;
@@ -116,42 +115,41 @@
   --control-h: 32px;
   --card-pad: 18px;
 
-  /* ---- palette: neutral surfaces, colour for meaning ----
-   * Surfaces stay near-black and neutral, the way Linear's app reads. Colour
-   * is spent only where it carries information: the accent marks the current
-   * place and the primary action, success / warning / failure tint their own
-   * chips, and the chat names each model's provider by its brand mark. A
-   * decorative hue that means nothing is still not allowed. */
-  --bg: #08090a;
-  --panel: #0f1011;
-  --panel-hi: #17181a;
-  --panel-2: #0b0c0d;
-  --text: #f7f8f8;
-  --text-dim: #c6c7c9;
-  --text-muted: #8e8f92;
-  --border: color-mix(in oklab, #ffffff 8%, transparent);
-  --border-hi: color-mix(in oklab, #ffffff 15%, transparent);
+  /* ---- palette: light surfaces, colour for meaning ----
+   * Surfaces stay white/one-step-grey and neutral. Colour is spent only
+   * where it carries information: the accent marks the current place and
+   * the primary action, success / warning / failure tint their own chips,
+   * and the chat names each model's provider by its brand mark. */
+  --bg: #f4f5f7;
+  --panel: #ffffff;
+  --panel-hi: #eef0f3;
+  --panel-2: #f7f8fa;
+  --text: #14171c;
+  --text-dim: #39404b;
+  --text-muted: #6a7280;
+  --border: color-mix(in oklab, #14171c 10%, transparent);
+  --border-hi: color-mix(in oklab, #14171c 20%, transparent);
 
-  /* Semantic tints, chosen to sit on near-black without glowing: a calm
-   * green, a brass amber, a soft coral. Every state also has a shape or a
-   * label, so hue is never the only signal. */
-  --ok: #4cc38a;
-  --warn: #e0b341;
-  --danger: #f07180;
-  --danger-ink: #1a0609;
+  /* Semantic tints, dark enough to read on white washes: a deep green, a
+   * brass amber, a brick red. Every state also has a shape or a label, so
+   * hue is never the only signal. */
+  --ok: #14743f;
+  --warn: #8f6200;
+  --danger: #c22e3e;
+  --danger-ink: #ffffff;
 
-  --btn-bg: #e5e5e6;
-  --btn-ink: #08090a;
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px rgb(0 0 0 / 0.22);
-  --shadow-pop: 0 18px 48px rgb(0 0 0 / 0.66), 0 0 0 1px rgb(255 255 255 / 0.06);
-  --chart-grid: color-mix(in oklab, var(--text) 7%, transparent);
+  --btn-bg: #171a1f;
+  --btn-ink: #ffffff;
+  --shadow-card: 0 1px 2px rgb(20 28 45 / 0.06), 0 8px 24px rgb(20 28 45 / 0.07);
+  --shadow-pop: 0 18px 48px rgb(20 28 45 / 0.18), 0 0 0 1px rgb(20 23 28 / 0.08);
+  --chart-grid: color-mix(in oklab, var(--text) 9%, transparent);
 
-  /* ---- accent: Linear's indigo, fixed ---- */
-  --accent: #6e79d6;
-  --accent-ink: #0a0b10;
-  --accent-soft: color-mix(in oklab, var(--accent) 16%, transparent);
-  --accent-line: color-mix(in oklab, var(--accent) 44%, transparent);
-  --accent-text: #b3baf3;
+  /* ---- accent: indigo, fixed, darkened for contrast on white ---- */
+  --accent: #4f46c8;
+  --accent-ink: #ffffff;
+  --accent-soft: color-mix(in oklab, var(--accent) 12%, transparent);
+  --accent-line: color-mix(in oklab, var(--accent) 42%, transparent);
+  --accent-text: #3f37b8;
 }
 
 @media (prefers-reduced-motion: reduce) {

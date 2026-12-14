@@ -9,10 +9,8 @@
 
 import { useMemo, useState } from "react";
 import { api, type ModelRow } from "../api";
-import { Card, Empty, Field, Pill, Segmented, Skeleton } from "../components";
+import { Card, Empty, Field, Pill, Skeleton } from "../components";
 import { formatAge, formatInt } from "../format";
-
-type Filter = "all" | "free" | "theos";
 
 type Props = {
   rows: ModelRow[] | null;
@@ -24,20 +22,21 @@ type Props = {
 
 export function ModelsPage({ rows, error, fetchedAt, loading, after }: Props) {
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
 
+  // Free-only fork: paid (theos) models are never listed as usable here and
+  // can never be enabled — the gateway refuses them server-side as well.
   const visible = useMemo(() => {
     if (!rows) return [];
     const needle = search.trim().toLowerCase();
     return rows.filter((row) => {
-      if (filter === "free" && !row.free) return false;
-      if (filter === "theos" && row.free) return false;
+      if (!row.free) return false;
       if (!needle) return true;
       return row.id.toLowerCase().includes(needle) || row.name.toLowerCase().includes(needle);
     });
-  }, [rows, search, filter]);
+  }, [rows, search]);
 
-  const served = rows?.filter((row) => row.exposed).length ?? 0;
+  const served = rows?.filter((row) => row.exposed && row.free).length ?? 0;
+  const freeCount = rows?.filter((row) => row.free).length ?? 0;
   const now = Date.now() / 1000;
 
   return (
@@ -52,18 +51,8 @@ export function ModelsPage({ rows, error, fetchedAt, loading, after }: Props) {
               width={240}
               ariaLabel="Search models"
             />
-            <Segmented
-              ariaLabel="Tier filter"
-              value={filter}
-              onChange={setFilter}
-              options={[
-                { value: "all", label: "All" },
-                { value: "free", label: "Free" },
-                { value: "theos", label: "Theos" },
-              ]}
-            />
             <span className="label muted">
-              {rows ? `${served} of ${rows.length} enabled` : "loading"}
+              {rows ? `${served} of ${freeCount} free models enabled` : "loading"}
               {fetchedAt ? ` · catalog ${formatAge(now - fetchedAt)}` : ""}
             </span>
           </div>
@@ -74,17 +63,11 @@ export function ModelsPage({ rows, error, fetchedAt, loading, after }: Props) {
             >
               Enable all free
             </button>
-            <button
-              className="btn btn-sm"
-              onClick={() => void after("Disabled all theos models", () => api.setTier("theos", false))}
-            >
-              Disable all theos
-            </button>
           </div>
         </div>
         <p className="label muted" style={{ margin: 0 }}>
-          A disabled model is unreachable, even by name. Enabling a theos model spends the account
-          balance shown in the top bar.
+          Free models only: paid (theos) models are never served by this gateway, even by name, and
+          cannot be enabled. A disabled free model is likewise unreachable until re-enabled.
         </p>
       </Card>
 
