@@ -16,11 +16,19 @@ use crate::error::{Error, Result};
 /// dropping the front (system message included) while still answering 200, so
 /// the knee sits between those two. 40,000 leaves ~3.5k of margin under the
 /// worst observed knee. The catalog still advertises 320,000 for most ids.
+///
+/// Re-probed 2026-12 on the current lane (this fork): head/middle/tail
+/// canaries all recalled at ~40k input tokens; by ~80–150k the lane keeps
+/// head + tail and compacts the middle away (reporting ~1.5k prompt tokens,
+/// i.e. its compacted representation), on every free model including the
+/// 1M-claimed muse-ember. The knee has not moved enough to raise the cap.
 pub const MEASURED_PROMPT_KNEE: u32 = 43_516;
 
 pub const DEFAULT_CONTEXT_CAP: u32 = 40_000;
 /// Catalog advertises up to 131,072. 8,192 keeps prompt + answer inside the
-/// same 43.5k wall with room for the trim note.
+/// same 43.5k wall with room for the trim note. Also a hard lane limit,
+/// re-measured: requesting 32,768 output tokens on the live lane returned
+/// exactly 8,192 completion tokens with finish=length.
 pub const DEFAULT_OUTPUT_CAP: u32 = 8_192;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

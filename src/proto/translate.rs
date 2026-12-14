@@ -56,6 +56,31 @@ pub fn request_to_openai(request: &MessagesRequest, fallback_model: &str) -> Cha
         }
         extra.entry(key.clone()).or_insert_with(|| value.clone());
     }
+    // Anthropic's `thinking: {type: "enabled", budget_tokens: N}` (or
+    // "adaptive") has no OpenAI name; the lane reads `reasoning_effort`.
+    // Derive it when the client did not already send one. The original
+    // `thinking` object still passes through in `extra` above.
+    if !extra.contains_key("reasoning_effort") {
+        if let Some(thinking) = extra.get("thinking") {
+            let effort = match thinking.get("type").and_then(Value::as_str) {
+                Some("enabled") => {
+                    let budget = thinking.get("budget_tokens").and_then(Value::as_i64).unwrap_or(0);
+                    if budget > 8192 {
+                        "high"
+                    } else if budget > 2048 {
+                        "medium"
+                    } else {
+                        "low"
+                    }
+                }
+                Some("adaptive") => "high",
+                _ => "",
+            };
+            if !effort.is_empty() {
+                extra.insert("reasoning_effort".into(), json!(effort));
+            }
+        }
+    }
 
     ChatRequest {
         model: Some(
@@ -132,12 +157,23 @@ fn convert_user_blocks(blocks: &[Value]) -> Vec<Message> {
 fn convert_assistant_blocks(blocks: &[Value]) -> Vec<Message> {
     let mut text = String::new();
     let mut tool_calls = Vec::new();
+    let mut reasoning = String::new();
 
     for block in blocks {
         match block.get("type").and_then(Value::as_str) {
             Some("text") => {
                 if let Some(part) = block.get("text").and_then(Value::as_str) {
                     text.push_str(part);
+                }
+            }
+            // Thinking blocks become reasoning_content on the OpenAI turn:
+            // lanes that require reasoning replay (the desktop marks several
+            // models `requiresReasoningContentOnAssistantMessages`) lose the
+            // thread without it, and the text itself is the model's own.
+            // Redacted thinking is encrypted blobs, not text — dropped.
+            Some("thinking") => {
+                if let Some(part) = block.get("thinking").and_then(Value::as_str) {
+                    reasoning.push_str(part);
                 }
             }
             Some("tool_use") => {
@@ -161,18 +197,22 @@ fn convert_assistant_blocks(blocks: &[Value]) -> Vec<Message> {
                     }
                 }));
             }
-            // thinking blocks carry a signature the OpenAI side has no slot for
-            Some("thinking") | Some("redacted_thinking") => {}
+            Some("redacted_thinking") => {}
             _ => {}
         }
     }
 
-    if text.is_empty() && tool_calls.is_empty() {
+    if text.is_empty() && tool_calls.is_empty() && reasoning.is_empty() {
         return Vec::new();
     }
     let mut message = Message::new("assistant", text);
     if !tool_calls.is_empty() {
         message.tool_calls = Some(tool_calls);
+    }
+    if !reasoning.is_empty() {
+        message
+            .extra
+            .insert("reasoning_content".into(), Value::String(reasoning));
     }
     vec![message]
 }
@@ -292,11 +332,16 @@ pub fn response_to_anthropic(body: &Value, model: &str) -> Value {
         .unwrap_or("");
 
     let mut blocks: Vec<Value> = Vec::new();
+    if !reasoning.is_empty() {
+        // Proper thinking block, first — the way Anthropic itself returns
+        // reasoning — instead of dropping it whenever visible text exists.
+        // No signature is invented: a made-up one would fail verification
+        // anywhere it was checked, and this proxy converts thinking back
+        // to reasoning_content text on the way out (see above).
+        blocks.push(json!({"type": "thinking", "thinking": reasoning}));
+    }
     if !content.is_empty() {
         blocks.push(json!({"type": "text", "text": content}));
-    } else if !reasoning.is_empty() {
-        // A reasoning lane that produced no separate answer still answers.
-        blocks.push(json!({"type": "text", "text": reasoning}));
     }
     if let Some(calls) = message.get("tool_calls").and_then(Value::as_array) {
         for call in calls {
@@ -326,7 +371,12 @@ pub fn response_to_anthropic(body: &Value, model: &str) -> Value {
             }));
         }
     }
-    if blocks.is_empty() {
+    // A thinking-only answer still needs a text block for clients that
+    // render `content` by type and would otherwise show an empty turn.
+    if !blocks
+        .iter()
+        .any(|b| matches!(b.get("type").and_then(Value::as_str), Some("text") | Some("tool_use")))
+    {
         blocks.push(json!({"type": "text", "text": ""}));
     }
 
@@ -377,6 +427,8 @@ pub struct AnthropicStream {
     model: String,
     message_id: String,
     next_index: usize,
+    thinking_open: bool,
+    thinking_index: usize,
     text_open: bool,
     text_index: usize,
     tool_open: Option<usize>,
@@ -396,6 +448,8 @@ impl AnthropicStream {
             model: model.to_string(),
             message_id: format!("msg_{}", uuid::Uuid::new_v4().simple()),
             next_index: 0,
+            thinking_open: false,
+            thinking_index: 0,
             text_open: false,
             text_index: 0,
             tool_open: None,
@@ -435,10 +489,42 @@ impl AnthropicStream {
         )]
     }
 
+    fn open_thinking_block(&mut self, out: &mut Vec<Event>) {
+        if self.thinking_open {
+            return;
+        }
+        // Thinking precedes text/tool blocks; opening it ends any text.
+        self.close_text_block(out);
+        let index = self.next_index;
+        self.next_index += 1;
+        self.thinking_index = index;
+        self.thinking_open = true;
+        out.push(Self::event(
+            "content_block_start",
+            json!({
+                "type": "content_block_start",
+                "index": index,
+                "content_block": {"type": "thinking", "thinking": ""},
+            }),
+        ));
+    }
+
+    fn close_thinking_block(&mut self, out: &mut Vec<Event>) {
+        if !self.thinking_open {
+            return;
+        }
+        self.thinking_open = false;
+        out.push(Self::event(
+            "content_block_stop",
+            json!({"type": "content_block_stop", "index": self.thinking_index}),
+        ));
+    }
+
     fn open_text_block(&mut self, out: &mut Vec<Event>) {
         if self.text_open {
             return;
         }
+        self.close_thinking_block(out);
         let index = self.next_index;
         self.next_index += 1;
         self.text_index = index;
@@ -474,6 +560,7 @@ impl AnthropicStream {
     }
 
     fn open_tool_block(&mut self, out: &mut Vec<Event>, id: &str, name: &str, buffered: &str) {
+        self.close_thinking_block(out);
         self.close_text_block(out);
         self.close_tool_block(out);
         let index = self.next_index;
@@ -531,6 +618,28 @@ impl AnthropicStream {
         };
         for choice in choices {
             if let Some(delta) = choice.get("delta") {
+                // Reasoning arrives as reasoning_content (DeepAI/OpenAI
+                // lanes), reasoning, or thinking depending on the model.
+                // Surface it as an Anthropic thinking block instead of
+                // dropping it — that dropping is why Anthropic clients
+                // used to see no thinking at all from this proxy.
+                let reasoning_text = delta
+                    .get("reasoning_content")
+                    .or_else(|| delta.get("reasoning"))
+                    .or_else(|| delta.get("thinking"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                if !reasoning_text.is_empty() {
+                    self.open_thinking_block(&mut out);
+                    out.push(Self::event(
+                        "content_block_delta",
+                        json!({
+                            "type": "content_block_delta",
+                            "index": self.thinking_index,
+                            "delta": {"type": "thinking_delta", "thinking": reasoning_text},
+                        }),
+                    ));
+                }
                 if let Some(text) = delta.get("content").and_then(Value::as_str) {
                     if !text.is_empty() {
                         self.open_text_block(&mut out);
@@ -620,6 +729,7 @@ impl AnthropicStream {
         if !self.started {
             out.extend(self.start());
         }
+        self.close_thinking_block(&mut out);
         self.close_text_block(&mut out);
         self.close_tool_block(&mut out);
 
@@ -807,6 +917,84 @@ mod tests {
             converted["content"][0]["input"]["__unparsed_arguments"],
             "{not json"
         );
+    }
+
+    #[test]
+    fn reasoning_deltas_become_thinking_blocks_in_streams() {
+        let mut stream = AnthropicStream::new("m");
+        let mut events = stream.start();
+        events.extend(stream.observe("{\"choices\":[{\"delta\":{\"reasoning_content\":\"think \"}}]}"));
+        events.extend(stream.observe("{\"choices\":[{\"delta\":{\"reasoning_content\":\"hard\"}}]}"));
+        events.extend(stream.observe("{\"choices\":[{\"delta\":{\"content\":\"42\"}}]}"));
+        events.extend(stream.observe("{\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}"));
+        events.extend(stream.observe("[DONE]"));
+
+        let names: Vec<&str> = events.iter().map(|(name, _)| name.as_str()).collect();
+        assert_eq!(
+            names,
+            vec![
+                "message_start",
+                "content_block_start", // thinking
+                "content_block_delta", // thinking_delta
+                "content_block_delta", // thinking_delta
+                "content_block_stop",  // thinking closes when text opens
+                "content_block_start", // text
+                "content_block_delta", // text_delta
+                "content_block_stop",
+                "message_delta",
+                "message_stop",
+            ]
+        );
+        let thinking_start: Value = serde_json::from_str(&events[1].1).unwrap();
+        assert_eq!(thinking_start["content_block"]["type"], "thinking");
+        assert_eq!(thinking_start["index"], 0);
+        let text_start: Value = serde_json::from_str(&events[5].1).unwrap();
+        assert_eq!(text_start["content_block"]["type"], "text");
+        assert_eq!(text_start["index"], 1);
+    }
+
+    #[test]
+    fn a_nonstream_completion_keeps_reasoning_as_a_thinking_block() {
+        let body = json!({
+            "choices": [{
+                "message": {"content": "42", "reasoning_content": "seventeen times twenty-four"},
+                "finish_reason": "stop"
+            }],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 4}
+        });
+        let converted = response_to_anthropic(&body, "m");
+        assert_eq!(converted["content"][0]["type"], "thinking");
+        assert_eq!(converted["content"][0]["thinking"], "seventeen times twenty-four");
+        assert_eq!(converted["content"][1]["type"], "text");
+        assert_eq!(converted["content"][1]["text"], "42");
+    }
+
+    #[test]
+    fn assistant_thinking_history_becomes_reasoning_content() {
+        let request = parse(
+            r#"{"model":"m","max_tokens":100,"messages":[
+                {"role":"assistant","content":[
+                    {"type":"thinking","thinking":"figured it out"},
+                    {"type":"text","text":"the answer"}]},
+                {"role":"user","content":"and why?"}
+            ]}"#,
+        );
+        let converted = request_to_openai(&request, "fallback");
+        let assistant = &converted.messages[0];
+        assert_eq!(assistant.extra["reasoning_content"], "figured it out");
+        assert_eq!(assistant.text(), "the answer");
+    }
+
+    #[test]
+    fn anthropic_thinking_budget_maps_to_reasoning_effort() {
+        let request = parse(
+            r#"{"model":"m","max_tokens":100,"thinking":{"type":"enabled","budget_tokens":12000},
+                "messages":[{"role":"user","content":"hi"}]}"#,
+        );
+        let converted = request_to_openai(&request, "fallback");
+        assert_eq!(converted.extra["reasoning_effort"], "high");
+        // The client's own thinking object still passes through untouched.
+        assert_eq!(converted.extra["thinking"]["budget_tokens"], 12000);
     }
 
     #[test]

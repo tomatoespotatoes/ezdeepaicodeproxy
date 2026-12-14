@@ -6,7 +6,7 @@
 //! clamped to what the guard can actually deliver before any client sees it.
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::{json, Map, Value};
 
 use crate::config::Config;
 use crate::prefs::ModelPrefs;
@@ -75,6 +75,81 @@ impl ModelCard {
             return Some(claimed);
         }
         Some(claimed.min(cap as i64))
+    }
+
+    /// Compaction policy mirroring the desktop app's `resolveCompactionPolicy`
+    /// for a free (non-Pro) account: effective window is the claimed window
+    /// capped at 320k (Haiku at 100k), trigger is the per-model free trigger
+    /// (or 75% of the effective window, capped at 260k) clamped to
+    /// `effectiveWindow - 16384`. A server-supplied policy in the card's
+    /// extra fields wins, clamped the same way (Haiku trigger ≤ 68k).
+    /// Returned as the JSON object clients like pi/opencode consume.
+    pub fn compaction_policy(&self) -> Option<Value> {
+        let claimed = self.context_window.filter(|n| *n > 0).unwrap_or(320_000);
+        let effective = if self.id == "claude-haiku-5-5" {
+            claimed.min(100_000)
+        } else {
+            claimed.min(320_000)
+        };
+        let trigger_cap = (effective - 16_384).max(16_384);
+
+        let num = |v: &Value| -> Option<i64> { v.as_f64().map(|f| f.floor() as i64) };
+        if let Some(server) = self.extra.get("compaction").filter(|v| v.is_object()) {
+            let raw = num(server.get("triggerTokens")?)?;
+            let capped = if self.id == "claude-haiku-5-5" {
+                raw.min(68_000)
+            } else {
+                raw
+            }
+            .min(trigger_cap);
+            let mut policy = Map::new();
+            policy.insert("triggerTokens".into(), Value::from(capped));
+            for key in ["keepRecentTokens", "summaryMaxTokens", "toolMaxBytes", "maxBodyBytes", "coldIdleSeconds"] {
+                if let Some(v) = server.get(key).and_then(num) {
+                    policy.insert(key.into(), Value::from(v));
+                }
+            }
+            if let Some(bpt) = server.get("bytesPerToken") {
+                policy.insert("bytesPerToken".into(), bpt.clone());
+            }
+            return Some(Value::Object(policy));
+        }
+
+        // (freeTrigger, keepRecent, summaryMax, toolMaxBytes, maxBodyBytes, coldIdleSecs, bytesPerToken)
+        let row: Option<(i64, i64, i64, i64, i64, i64, f64)> = match self.id.as_str() {
+            "deepseek-v4.1-flash" => Some((260_000, 24_000, 8_000, 65_536, 3_800_000, 600, 4.0)),
+            "glm-5.3-flash" | "mimo-2.6-flash" | "qwen-3.8-flash" | "minimax-m3.1-flash" => {
+                Some((260_000, 20_000, 8_000, 65_536, 3_800_000, 600, 4.0))
+            }
+            "glyph-cluster" => Some((195_000, 16_000, 6_000, 32_768, 16_777_216, 600, 4.0)),
+            "claude-haiku-5-5" => Some((68_000, 8_000, 3_000, 14_336, 245_000, 310, 2.5)),
+            _ => None,
+        };
+        let (trigger, keep, summary, tool_bytes, max_body, cold_idle, bytes_per_token) = match row {
+            Some((free_trigger, keep, summary, tool_bytes, max_body, cold_idle, bpt)) => {
+                (free_trigger.min(trigger_cap), keep, summary, tool_bytes, max_body, cold_idle, bpt)
+            }
+            None => {
+                let fallback = ((effective as f64 * 0.75).floor() as i64).min(260_000);
+                // Marketplace-only unlisted models get the smaller body cap.
+                let max_body = if self.id == "inkling-2-mini" { 3_800_000 } else { 16_777_216 };
+                (fallback.min(trigger_cap), 20_000, 6_000, 49_152, max_body, 600, 4.0)
+            }
+        };
+        let bpt_value = if bytes_per_token.fract() == 0.0 {
+            Value::from(bytes_per_token as i64)
+        } else {
+            json!(bytes_per_token)
+        };
+        Some(json!({
+            "triggerTokens": trigger,
+            "keepRecentTokens": keep,
+            "summaryMaxTokens": summary,
+            "toolMaxBytes": tool_bytes,
+            "maxBodyBytes": max_body,
+            "coldIdleSeconds": cold_idle,
+            "bytesPerToken": bpt_value,
+        }))
     }
 }
 
@@ -179,21 +254,39 @@ impl Catalog {
         entry.insert("created".into(), Value::from(1_700_000_000));
         entry.insert("owned_by".into(), Value::String("deepai".into()));
 
+        // Delivered (usable here, after the guard) under the limit names
+        // clients plan compaction around; the catalog's claimed amounts
+        // under their raw names (contextWindow/maxTokens) plus explicit
+        // claimed_* fields. Measured on the live lane: verbatim context
+        // survives to ~40k tokens before the lane compacts the middle
+        // away, and completion is hard-capped at 8192 — so claimed (320k /
+        // 131072) must never be advertised as the usable limit, but the
+        // actual numbers are proxied faithfully alongside it.
         if let Some(ctx) = card.advertised_context(context_cap) {
             for key in [
                 "context_length",
                 "context_window",
                 "max_context_length",
-                "contextWindow",
                 "max_input_tokens",
             ] {
                 entry.insert(key.into(), Value::from(ctx));
             }
         }
+        if let Some(claimed) = card.context_window.filter(|n| *n > 0) {
+            entry.insert("contextWindow".into(), Value::from(claimed));
+            entry.insert("claimed_context_window".into(), Value::from(claimed));
+        }
         if let Some(out) = card.advertised_output(output_cap) {
-            for key in ["max_output_tokens", "max_completion_tokens", "maxTokens"] {
+            for key in ["max_output_tokens", "max_completion_tokens"] {
                 entry.insert(key.into(), Value::from(out));
             }
+        }
+        if let Some(claimed) = card.max_tokens.filter(|n| *n > 0) {
+            entry.insert("maxTokens".into(), Value::from(claimed));
+            entry.insert("claimed_max_tokens".into(), Value::from(claimed));
+        }
+        if let Some(policy) = card.compaction_policy() {
+            entry.insert("compaction".into(), policy);
         }
         if card.advertised_context(context_cap).is_some() || card.advertised_output(output_cap).is_some() {
             let mut top = Map::new();
@@ -247,8 +340,17 @@ impl Catalog {
         if let Some(ctx) = card.advertised_context(context_cap) {
             entry.insert("context_window".into(), Value::from(ctx));
         }
+        if let Some(claimed) = card.context_window.filter(|n| *n > 0) {
+            entry.insert("claimed_context_window".into(), Value::from(claimed));
+        }
         if let Some(out) = card.advertised_output(output_cap) {
             entry.insert("max_tokens".into(), Value::from(out));
+        }
+        if let Some(claimed) = card.max_tokens.filter(|n| *n > 0) {
+            entry.insert("claimed_max_tokens".into(), Value::from(claimed));
+        }
+        if let Some(policy) = card.compaction_policy() {
+            entry.insert("compaction".into(), policy);
         }
         Value::Object(entry)
     }
@@ -368,6 +470,47 @@ mod tests {
             catalog.visible_with(&cfg, &prefs).iter().map(|c| c.id.as_str()).collect::<Vec<_>>(),
             vec!["free-one"]
         );
+    }
+
+    #[test]
+    fn entries_proxy_claimed_amounts_alongside_delivered_limits() {
+        let mut model = card("glm-5.3-flash");
+        model.context_window = Some(320_000);
+        model.max_tokens = Some(131_072);
+        let entry = Catalog::openai_entry(&model, 40_000, 8_192);
+        // Usable limits are the guard's honest numbers...
+        assert_eq!(entry["context_length"], 40_000);
+        assert_eq!(entry["max_output_tokens"], 8_192);
+        // ...and the catalog's actual amounts ride along under their raw names.
+        assert_eq!(entry["contextWindow"], 320_000);
+        assert_eq!(entry["claimed_context_window"], 320_000);
+        assert_eq!(entry["maxTokens"], 131_072);
+        assert_eq!(entry["claimed_max_tokens"], 131_072);
+        // Desktop-style compaction policy for this model (free trigger).
+        assert_eq!(entry["compaction"]["triggerTokens"], 260_000);
+        assert_eq!(entry["compaction"]["keepRecentTokens"], 20_000);
+        assert_eq!(entry["compaction"]["bytesPerToken"], 4);
+    }
+
+    #[test]
+    fn compaction_policy_mirrors_the_desktop_free_tier_formula() {
+        let mut haiku = card("claude-haiku-5-5");
+        haiku.context_window = Some(95_000);
+        let policy = haiku.compaction_policy().unwrap();
+        assert_eq!(policy["triggerTokens"], 68_000);
+        assert_eq!(policy["bytesPerToken"], 2.5);
+
+        // Unlisted model: 75% of the effective window (claimed capped at
+        // 320k for free), fallback defaults.
+        let mut big = card("muse-ember");
+        big.context_window = Some(1_048_576);
+        let policy = big.compaction_policy().unwrap();
+        assert_eq!(policy["triggerTokens"], 240_000);
+        assert_eq!(policy["maxBodyBytes"], 16_777_216);
+
+        let mut inkling = card("inkling-2-mini");
+        inkling.context_window = Some(320_000);
+        assert_eq!(inkling.compaction_policy().unwrap()["maxBodyBytes"], 3_800_000);
     }
 
     #[test]
